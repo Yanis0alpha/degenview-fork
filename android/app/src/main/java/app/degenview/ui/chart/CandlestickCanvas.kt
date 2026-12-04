@@ -4,47 +4,57 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import app.degenview.data.Candle
+import app.degenview.data.ChartTimeframe
 import app.degenview.data.PriceMark
 import app.degenview.ui.theme.DegenViewColors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
  * Native Jetpack Compose candlestick chart rendered on a GPU-accelerated [Canvas].
- * Supports horizontal pan and pinch-to-zoom, and delegates price axis mark calculation
- * to Rust (`degenview-chart-core`) via [computePriceMarks].
+ * Supports horizontal pan, pinch-to-zoom, tap crosshair inspection, bottom time axis,
+ * and Rust-computed price axis marks (`degenview-chart-core`).
  */
 @Composable
 fun CandlestickCanvas(
     candles: List<Candle>,
+    timeframe: ChartTimeframe,
     computePriceMarks: (top: Double, bottom: Double, heightPx: Float, fontSizePx: Float) -> List<PriceMark>,
+    onSelectCandle: (Candle?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var visibleCount by remember(candles.size) { mutableFloatStateOf(60f) }
-    var scrollOffset by remember(candles.size) { mutableFloatStateOf(0f) }
+    var visibleCount by remember(candles) { mutableFloatStateOf(60f) }
+    var scrollOffset by remember(candles) { mutableFloatStateOf(0f) }
+    var crosshairX by remember(candles) { mutableStateOf<Float?>(null) }
 
     val labelPaintRegular = remember {
         Paint().apply {
             isAntiAlias = true
             color = DegenViewColors.TextSecondary.toArgb()
-            textSize = 28f
+            textSize = 26f
             typeface = Typeface.MONOSPACE
         }
     }
@@ -52,20 +62,44 @@ fun CandlestickCanvas(
         Paint().apply {
             isAntiAlias = true
             color = DegenViewColors.TextPrimary.toArgb()
-            textSize = 28f
+            textSize = 26f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
     }
+    val timeFormatter = remember(timeframe) {
+        val pattern = when (timeframe) {
+            ChartTimeframe.D1 -> "dd MMM"
+            ChartTimeframe.H4 -> "dd MMM HH:mm"
+            else -> "HH:mm"
+        }
+        SimpleDateFormat(pattern, Locale.getDefault())
+    }
+    val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f) }
 
     Canvas(
         modifier = modifier
             .fillMaxSize()
             .background(DegenViewColors.Background)
-            .pointerInput(candles.size) {
+            .pointerInput(candles) {
+                detectTapGestures(
+                    onTap = { offset ->
+                        crosshairX = if (crosshairX != null && kotlin.math.abs(crosshairX!! - offset.x) < 24f) {
+                            onSelectCandle(null)
+                            null
+                        } else {
+                            offset.x
+                        }
+                    }
+                )
+            }
+            .pointerInput(candles) {
                 detectTransformGestures { _, pan, zoom, _ ->
                     if (candles.isEmpty()) return@detectTransformGestures
+                    crosshairX = null
+                    onSelectCandle(null)
                     if (zoom != 1f) {
-                        visibleCount = (visibleCount / zoom).coerceIn(15f, candles.size.toFloat().coerceAtLeast(15f))
+                        visibleCount = (visibleCount / zoom)
+                            .coerceIn(15f, candles.size.toFloat().coerceAtLeast(15f))
                     }
                     val pxPerBar = (size.width / visibleCount).coerceAtLeast(1f)
                     val maxOffset = (candles.size - visibleCount).coerceAtLeast(0f)
@@ -75,11 +109,12 @@ fun CandlestickCanvas(
     ) {
         if (candles.isEmpty()) return@Canvas
 
-        val priceAxisWidth = 148f
+        val priceAxisWidth = 152f
+        val timeAxisHeight = 46f
         val chartWidth = (size.width - priceAxisWidth).coerceAtLeast(1f)
-        val chartHeight = size.height
-        val volumeHeight = chartHeight * 0.18f
-        val priceHeight = chartHeight - volumeHeight
+        val plotHeight = (size.height - timeAxisHeight).coerceAtLeast(1f)
+        val volumeHeight = plotHeight * 0.18f
+        val priceHeight = plotHeight - volumeHeight
 
         val count = visibleCount.roundToInt().coerceIn(1, candles.size)
         val endIndex = (candles.size - scrollOffset.roundToInt()).coerceIn(count, candles.size)
@@ -126,17 +161,24 @@ fun CandlestickCanvas(
             }
         }
 
-        // Price axis vertical divider
+        // Axis dividers
         drawLine(
             color = DegenViewColors.Border,
             start = Offset(chartWidth, 0f),
-            end = Offset(chartWidth, chartHeight),
+            end = Offset(chartWidth, plotHeight),
+            strokeWidth = 1.5f,
+        )
+        drawLine(
+            color = DegenViewColors.Border,
+            start = Offset(0f, plotHeight),
+            end = Offset(size.width, plotHeight),
             strokeWidth = 1.5f,
         )
 
-        // 2. Candles & volume bars
+        // 2. Candles, volume bars & time labels
         val stepX = chartWidth / slice.size
         val bodyWidth = (stepX * 0.68f).coerceAtLeast(2f)
+        val labelEvery = max(1, (slice.size / 4))
 
         slice.forEachIndexed { idx, candle ->
             val centerX = idx * stepX + stepX / 2f
@@ -147,7 +189,7 @@ fun CandlestickCanvas(
                 val volH = ((candle.volume / maxVolume) * (volumeHeight * 0.85f)).toFloat()
                 drawRect(
                     color = color.copy(alpha = 0.28f),
-                    topLeft = Offset(centerX - bodyWidth / 2f, chartHeight - volH),
+                    topLeft = Offset(centerX - bodyWidth / 2f, plotHeight - volH),
                     size = Size(bodyWidth, volH),
                 )
             }
@@ -172,18 +214,61 @@ fun CandlestickCanvas(
                 topLeft = Offset(centerX - bodyWidth / 2f, topY),
                 size = Size(bodyWidth, bodyH),
             )
+
+            // Time axis tick & label
+            if (idx % labelEvery == 0 && centerX < chartWidth - 60f) {
+                drawLine(
+                    color = DegenViewColors.Border.copy(alpha = 0.3f),
+                    start = Offset(centerX, 0f),
+                    end = Offset(centerX, plotHeight),
+                    strokeWidth = 1f,
+                )
+                drawIntoCanvas { canvas ->
+                    val label = timeFormatter.format(Date(candle.openTime))
+                    canvas.nativeCanvas.drawText(
+                        label,
+                        (centerX - 32f).coerceAtLeast(4f),
+                        plotHeight + timeAxisHeight * 0.68f,
+                        labelPaintRegular,
+                    )
+                }
+            }
         }
 
-        // 3. Last price dashed/accent line
+        // 3. Last price dashed line
         val lastCandle = slice.last()
         val lastY = priceToY(lastCandle.close)
         val lastColor: Color = if (lastCandle.isUp) DegenViewColors.Bullish else DegenViewColors.Bearish
         drawLine(
-            color = lastColor.copy(alpha = 0.7f),
+            color = lastColor.copy(alpha = 0.75f),
             start = Offset(0f, lastY),
             end = Offset(chartWidth, lastY),
             strokeWidth = 1.5f,
+            pathEffect = dashEffect,
         )
+
+        // 4. Crosshair inspection
+        crosshairX?.let { cx ->
+            val clampedIdx = (cx / stepX).toInt().coerceIn(0, slice.lastIndex)
+            val selected = slice[clampedIdx]
+            onSelectCandle(selected)
+            val snapX = clampedIdx * stepX + stepX / 2f
+            val snapY = priceToY(selected.close)
+            drawLine(
+                color = DegenViewColors.TextSecondary.copy(alpha = 0.8f),
+                start = Offset(snapX, 0f),
+                end = Offset(snapX, plotHeight),
+                strokeWidth = 1.2f,
+                pathEffect = dashEffect,
+            )
+            drawLine(
+                color = DegenViewColors.TextSecondary.copy(alpha = 0.8f),
+                start = Offset(0f, snapY),
+                end = Offset(chartWidth, snapY),
+                strokeWidth = 1.2f,
+                pathEffect = dashEffect,
+            )
+        }
     }
 }
 

@@ -91,7 +91,7 @@ impl DegenViewEngine {
         bottom: f64,
         height: f32,
         font_size: f32,
-        decimals: Option<u32>,
+        decimals: Option<i32>,
         logarithmic: bool,
     ) -> Vec<FfiPriceMark> {
         let range = (top - bottom).abs();
@@ -114,7 +114,7 @@ impl DegenViewEngine {
             bottom,
             height,
             min_gap: price::min_gap(font_size),
-            decimals,
+            decimals: decimals.and_then(|d| u32::try_from(d).ok()),
             logarithmic,
             y: &y_mapper,
         };
@@ -136,10 +136,11 @@ impl DegenViewEngine {
         source_slug: String,
         symbol: String,
         interval: String,
-        limit: u32,
+        limit: i32,
     ) -> Result<Vec<FfiKline>, EngineError> {
+        let clamped = limit.clamp(1, 1000) as u32;
         match source_slug.to_uppercase().as_str() {
-            "BINANCE" => self.fetch_binance_klines(&symbol, &interval, limit.clamp(1, 1000)),
+            "BINANCE" => self.fetch_binance_klines(&symbol, &interval, clamped),
             other => Err(EngineError::UnsupportedSource {
                 source_name: other.to_string(),
             }),
