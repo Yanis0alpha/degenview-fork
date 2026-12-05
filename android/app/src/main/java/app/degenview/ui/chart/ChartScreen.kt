@@ -402,6 +402,7 @@ fun ChartScreen(
                 .weight(1f)
         ) {
             CandlestickCanvas(
+                chartKey = "${state.symbol}_${state.timeframe}",
                 candles = displayedCandles,
                 timeframe = state.timeframe,
                 settings = settings,

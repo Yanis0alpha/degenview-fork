@@ -53,6 +53,7 @@ private enum class DragHandle { BODY, START, END, TP, SL }
 
 @Composable
 fun CandlestickCanvas(
+    chartKey: String,
     candles: List<Candle>,
     timeframe: ChartTimeframe,
     settings: AppSettings,
@@ -76,14 +77,15 @@ fun CandlestickCanvas(
     val displayCandles = remember(candles, settings.chartType) {
         if (settings.chartType == ChartType.HEIKIN_ASHI) TechnicalIndicators.heikinAshi(candles) else candles
     }
+    val latestCandles by rememberUpdatedState(displayCandles)
 
-    var visibleCount by remember(candles) { mutableFloatStateOf(60f) }
-    var scrollOffset by remember(candles) { mutableFloatStateOf(0f) }
-    var crosshairX by remember(candles) { mutableStateOf<Float?>(null) }
+    var visibleCount by remember(chartKey) { mutableFloatStateOf(60f) }
+    var scrollOffset by remember(chartKey) { mutableFloatStateOf(0f) }
+    var crosshairX by remember(chartKey) { mutableStateOf<Float?>(null) }
 
-    var manualTop by remember(candles) { mutableDoubleStateOf(Double.NaN) }
-    var manualBottom by remember(candles) { mutableDoubleStateOf(Double.NaN) }
-    var pendingTrendStart by remember(candles, activeTool) { mutableStateOf<Pair<Int, Double>?>(null) }
+    var manualTop by remember(chartKey) { mutableDoubleStateOf(Double.NaN) }
+    var manualBottom by remember(chartKey) { mutableDoubleStateOf(Double.NaN) }
+    var pendingTrendStart by remember(chartKey, activeTool) { mutableStateOf<Pair<Int, Double>?>(null) }
 
     var activeDragHandle by remember { mutableStateOf<DragHandle?>(null) }
 
@@ -162,10 +164,11 @@ fun CandlestickCanvas(
         modifier = modifier
             .fillMaxSize()
             .background(palette.background)
-            .pointerInput(displayCandles, activeTool, drawings, selectedDrawingId, autoScale, logScale, indicators.showRsi14) {
+            .pointerInput(chartKey, activeTool, drawings, selectedDrawingId, autoScale, logScale, indicators.showRsi14) {
                 detectTapGestures(
                     onTap = { offset ->
-                        if (displayCandles.isEmpty()) return@detectTapGestures
+                        val curCandles = latestCandles
+                        if (curCandles.isEmpty()) return@detectTapGestures
                         val priceAxisWidth = 152f
                         val timeAxisHeight = 44f
                         val rsiHeight = if (indicators.showRsi14) size.height * 0.20f else 0f
@@ -174,8 +177,8 @@ fun CandlestickCanvas(
                         val volumeHeight = if (settings.showVolume) plotHeight * 0.16f else 0f
                         val priceHeight = plotHeight - volumeHeight
 
-                        val count = visibleCount.roundToInt().coerceIn(1, displayCandles.size)
-                        val endIndex = (displayCandles.size - scrollOffset.roundToInt()).coerceIn(count, displayCandles.size)
+                        val count = visibleCount.roundToInt().coerceIn(1, curCandles.size)
+                        val endIndex = (curCandles.size - scrollOffset.roundToInt()).coerceIn(count, curCandles.size)
                         val startIndex = (endIndex - count).coerceAtLeast(0)
                         val sliceSize = (endIndex - startIndex).coerceAtLeast(1)
                         val stepX = chartWidth / sliceSize
@@ -207,7 +210,7 @@ fun CandlestickCanvas(
 
                         fun indexToX(globalIndex: Int): Float = (globalIndex - startIndex) * stepX + stepX / 2f
 
-                        val barIdx = (startIndex + (offset.x / stepX).toInt()).coerceIn(0, displayCandles.lastIndex)
+                        val barIdx = (startIndex + (offset.x / stepX).toInt()).coerceIn(0, curCandles.lastIndex)
                         val tappedPrice = yToPrice(offset.y)
 
                         if (activeTool == DrawingTool.NONE) {
@@ -332,9 +335,10 @@ fun CandlestickCanvas(
                     }
                 )
             }
-            .pointerInput(displayCandles, autoScale, selectedDrawingId, drawings, activeDragHandle, indicators.showRsi14) {
+            .pointerInput(chartKey, autoScale, selectedDrawingId, drawings, activeDragHandle, indicators.showRsi14) {
                 detectTransformGestures { centroid, pan, zoom, _ ->
-                    if (displayCandles.isEmpty()) return@detectTransformGestures
+                    val curCandles = latestCandles
+                    if (curCandles.isEmpty()) return@detectTransformGestures
                     crosshairX = null
                     onSelectCandle(null)
 
@@ -375,16 +379,16 @@ fun CandlestickCanvas(
                                 is ChartDrawing.HorizontalLine -> drawing.copy(price = drawing.price + dPrice)
                                 is ChartDrawing.TrendLine -> when (activeDragHandle) {
                                     DragHandle.START -> drawing.copy(
-                                        startIndex = (drawing.startIndex + dBars).coerceIn(0, displayCandles.lastIndex),
+                                        startIndex = (drawing.startIndex + dBars).coerceIn(0, curCandles.lastIndex),
                                         startPrice = drawing.startPrice + dPrice,
                                     )
                                     DragHandle.END -> drawing.copy(
-                                        endIndex = (drawing.endIndex + dBars).coerceIn(0, displayCandles.lastIndex),
+                                        endIndex = (drawing.endIndex + dBars).coerceIn(0, curCandles.lastIndex),
                                         endPrice = drawing.endPrice + dPrice,
                                     )
                                     else -> drawing.copy(
-                                        startIndex = (drawing.startIndex + dBars).coerceIn(0, displayCandles.lastIndex),
-                                        endIndex = (drawing.endIndex + dBars).coerceIn(0, displayCandles.lastIndex),
+                                        startIndex = (drawing.startIndex + dBars).coerceIn(0, curCandles.lastIndex),
+                                        endIndex = (drawing.endIndex + dBars).coerceIn(0, curCandles.lastIndex),
                                         startPrice = drawing.startPrice + dPrice,
                                         endPrice = drawing.endPrice + dPrice,
                                     )
@@ -393,7 +397,7 @@ fun CandlestickCanvas(
                                     DragHandle.TP -> drawing.copy(takeProfit = drawing.takeProfit + dPrice)
                                     DragHandle.SL -> drawing.copy(stopLoss = drawing.stopLoss + dPrice)
                                     else -> drawing.copy(
-                                        startIndex = (drawing.startIndex + dBars).coerceIn(0, displayCandles.lastIndex),
+                                        startIndex = (drawing.startIndex + dBars).coerceIn(0, curCandles.lastIndex),
                                         entryPrice = drawing.entryPrice + dPrice,
                                         takeProfit = drawing.takeProfit + dPrice,
                                         stopLoss = drawing.stopLoss + dPrice,
@@ -408,10 +412,10 @@ fun CandlestickCanvas(
                     // Normal chart pan & zoom
                     if (zoom != 1f) {
                         visibleCount = (visibleCount / zoom)
-                            .coerceIn(15f, displayCandles.size.toFloat().coerceAtLeast(15f))
+                            .coerceIn(15f, curCandles.size.toFloat().coerceAtLeast(15f))
                     }
                     val pxPerBar = (size.width / visibleCount).coerceAtLeast(1f)
-                    val maxOffset = (displayCandles.size - visibleCount).coerceAtLeast(0f)
+                    val maxOffset = (curCandles.size - visibleCount).coerceAtLeast(0f)
                     scrollOffset = (scrollOffset + pan.x / pxPerBar).coerceIn(0f, maxOffset)
 
                     if (!autoScale) {
