@@ -1,11 +1,13 @@
 package app.degenview.data
 
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
-import kotlin.math.sin
 
 interface RustEngineBridge {
     val isNativeLoaded: Boolean
@@ -30,8 +32,8 @@ interface RustEngineBridge {
 
 /**
  * Connects to the UniFFI-generated Rust `DegenViewEngine` when `libdegenview_android_ffi.so`
- * and its generated Kotlin bindings are bundled, and falls back to deterministic preview data
- * otherwise.
+ * and its generated Kotlin bindings are bundled. If the native bridge is unavailable, fetches
+ * real live klines from Binance over HTTPS so charts always show real market data.
  */
 class DefaultRustEngineBridge : RustEngineBridge {
     private val nativeLoadResult: Result<Any> = runCatching {
@@ -55,29 +57,34 @@ class DefaultRustEngineBridge : RustEngineBridge {
     ): List<Candle> {
         val engine = nativeEngine
         if (engine != null) {
-            val method = engine.javaClass.getMethod(
-                "fetchKlines",
-                String::class.java,
-                String::class.java,
-                String::class.java,
-                Int::class.javaPrimitiveType,
-            )
-            val rows = method.invoke(engine, sourceSlug, symbol, interval, limit) as List<*>
-            return rows.mapNotNull { row ->
-                row ?: return@mapNotNull null
-                val cls = row.javaClass
-                Candle(
-                    openTime = cls.getMethod("getOpenTime").invoke(row) as Long,
-                    closeTime = cls.getMethod("getCloseTime").invoke(row) as Long,
-                    open = cls.getMethod("getOpen").invoke(row) as Double,
-                    high = cls.getMethod("getHigh").invoke(row) as Double,
-                    low = cls.getMethod("getLow").invoke(row) as Double,
-                    close = cls.getMethod("getClose").invoke(row) as Double,
-                    volume = cls.getMethod("getVolume").invoke(row) as Double,
+            val nativeAttempt = runCatching {
+                val method = engine.javaClass.getMethod(
+                    "fetchKlines",
+                    String::class.java,
+                    String::class.java,
+                    String::class.java,
+                    Int::class.javaPrimitiveType,
                 )
+                val rows = method.invoke(engine, sourceSlug, symbol, interval, limit) as List<*>
+                rows.mapNotNull { row ->
+                    row ?: return@mapNotNull null
+                    val cls = row.javaClass
+                    Candle(
+                        openTime = cls.getMethod("getOpenTime").invoke(row) as Long,
+                        closeTime = cls.getMethod("getCloseTime").invoke(row) as Long,
+                        open = cls.getMethod("getOpen").invoke(row) as Double,
+                        high = cls.getMethod("getHigh").invoke(row) as Double,
+                        low = cls.getMethod("getLow").invoke(row) as Double,
+                        close = cls.getMethod("getClose").invoke(row) as Double,
+                        volume = cls.getMethod("getVolume").invoke(row) as Double,
+                    )
+                }
+            }
+            if (nativeAttempt.isSuccess && nativeAttempt.getOrThrow().isNotEmpty()) {
+                return nativeAttempt.getOrThrow()
             }
         }
-        return generatePreviewCandles(symbol, interval, limit)
+        return fetchBinanceKlinesHttp(symbol, interval, limit)
     }
 
     override fun priceAxisMarks(
@@ -90,34 +97,84 @@ class DefaultRustEngineBridge : RustEngineBridge {
     ): List<PriceMark> {
         val engine = nativeEngine
         if (engine != null) {
-            val method = engine.javaClass.getMethod(
-                "priceAxisMarks",
-                Double::class.javaPrimitiveType,
-                Double::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Float::class.javaPrimitiveType,
-                Integer::class.java,
-                Boolean::class.javaPrimitiveType,
-            )
-            val marks = method.invoke(
-                engine,
-                top,
-                bottom,
-                heightPx,
-                fontSizePx,
-                decimals,
-                logarithmic,
-            ) as List<*>
-            return marks.mapNotNull { mark ->
-                mark ?: return@mapNotNull null
-                val cls = mark.javaClass
-                PriceMark(
-                    value = cls.getMethod("getValue").invoke(mark) as Double,
-                    bold = cls.getMethod("getBold").invoke(mark) as Boolean,
+            val nativeAttempt = runCatching {
+                val method = engine.javaClass.getMethod(
+                    "priceAxisMarks",
+                    Double::class.javaPrimitiveType,
+                    Double::class.javaPrimitiveType,
+                    Float::class.javaPrimitiveType,
+                    Float::class.javaPrimitiveType,
+                    Integer::class.java,
+                    Boolean::class.javaPrimitiveType,
                 )
+                val marks = method.invoke(
+                    engine,
+                    top,
+                    bottom,
+                    heightPx,
+                    fontSizePx,
+                    decimals,
+                    logarithmic,
+                ) as List<*>
+                marks.mapNotNull { mark ->
+                    mark ?: return@mapNotNull null
+                    val cls = mark.javaClass
+                    PriceMark(
+                        value = cls.getMethod("getValue").invoke(mark) as Double,
+                        bold = cls.getMethod("getBold").invoke(mark) as Boolean,
+                    )
+                }
+            }
+            if (nativeAttempt.isSuccess && nativeAttempt.getOrThrow().isNotEmpty()) {
+                return nativeAttempt.getOrThrow()
             }
         }
         return fallbackPriceMarks(top, bottom, heightPx, fontSizePx)
+    }
+
+    private fun fetchBinanceKlinesHttp(symbol: String, interval: String, limit: Int): List<Candle> {
+        val endpoints = listOf(
+            "https://data-api.binance.vision/api/v3/klines?symbol=${symbol.uppercase()}&interval=$interval&limit=${limit.coerceIn(1, 1000)}",
+            "https://api.binance.com/api/v3/klines?symbol=${symbol.uppercase()}&interval=$interval&limit=${limit.coerceIn(1, 1000)}",
+        )
+        var lastError: Throwable? = null
+        for (urlStr in endpoints) {
+            try {
+                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10_000
+                    readTimeout = 10_000
+                    setRequestProperty("Accept", "application/json")
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    conn.disconnect()
+                    throw IllegalStateException("HTTP $code")
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                val arr = JSONArray(body)
+                val out = ArrayList<Candle>(arr.length())
+                for (i in 0 until arr.length()) {
+                    val row = arr.getJSONArray(i)
+                    out.add(
+                        Candle(
+                            openTime = row.getLong(0),
+                            open = row.getString(1).toDouble(),
+                            high = row.getString(2).toDouble(),
+                            low = row.getString(3).toDouble(),
+                            close = row.getString(4).toDouble(),
+                            volume = row.getString(5).toDouble(),
+                            closeTime = row.getLong(6),
+                        )
+                    )
+                }
+                return out
+            } catch (t: Throwable) {
+                lastError = t
+            }
+        }
+        throw IllegalStateException("Binance indisponible: ${lastError?.message}")
     }
 
     private fun fallbackPriceMarks(
@@ -145,45 +202,5 @@ class DefaultRustEngineBridge : RustEngineBridge {
             price += step
         }
         return marks
-    }
-
-    private fun generatePreviewCandles(symbol: String, interval: String, count: Int): List<Candle> {
-        val basePrice = when (symbol.uppercase()) {
-            "ETHUSDT" -> 3400.0
-            "SOLUSDT" -> 185.0
-            "BNBUSDT" -> 640.0
-            "XRPUSDT" -> 2.35
-            else -> 92000.0
-        }
-        val (stepMs, volScale, phase) = when (interval) {
-            "1m" -> Triple(60_000L, 0.0015, 0.45)
-            "5m" -> Triple(300_000L, 0.003, 0.32)
-            "15m" -> Triple(900_000L, 0.005, 0.25)
-            "1h" -> Triple(3_600_000L, 0.008, 0.19)
-            "4h" -> Triple(14_400_000L, 0.015, 0.13)
-            "1d" -> Triple(86_400_000L, 0.028, 0.09)
-            else -> Triple(3_600_000L, 0.008, 0.19)
-        }
-        val now = System.currentTimeMillis()
-        var lastClose = basePrice
-        return List(count) { i ->
-            val t = now - (count - i) * stepMs
-            val wave = sin(i * phase) * basePrice * volScale +
-                sin(i * phase * 0.27) * basePrice * volScale * 1.4
-            val open = lastClose
-            val close = (basePrice + wave + (i - count / 2) * basePrice * volScale * 0.05)
-            val high = maxOf(open, close) + basePrice * volScale * 0.4 * (0.4 + abs(sin(i * 0.7)))
-            val low = minOf(open, close) - basePrice * volScale * 0.4 * (0.4 + abs(sin(i * 1.1)))
-            lastClose = close
-            Candle(
-                openTime = t,
-                closeTime = t + stepMs,
-                open = open,
-                high = high,
-                low = low,
-                close = close,
-                volume = 120.0 + abs(sin(i * 0.37)) * 450.0,
-            )
-        }
     }
 }

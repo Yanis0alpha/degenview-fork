@@ -185,8 +185,8 @@ fun ChartScreen(
                     onClick = { viewModel.refresh() },
                 )
                 Text(
-                    text = if (state.usingRustNativeLib) "Rust" else "Prev",
-                    color = if (state.usingRustNativeLib) DegenViewColors.Bullish else DegenViewColors.Bearish,
+                    text = if (state.usingRustNativeLib) "Rust" else "Live",
+                    color = DegenViewColors.Bullish,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
