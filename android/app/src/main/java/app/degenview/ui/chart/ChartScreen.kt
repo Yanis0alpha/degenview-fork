@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -36,34 +35,38 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import app.degenview.data.AppSettings
 import app.degenview.data.Candle
 import app.degenview.data.ChartDrawing
 import app.degenview.data.ChartTimeframe
+import app.degenview.data.ChartType
 import app.degenview.data.DrawingTool
 import app.degenview.data.IndicatorSettings
+import app.degenview.data.PriceAlert
 import app.degenview.ui.theme.DegenViewColors
-
-private val QUICK_SYMBOLS = listOf("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT")
 
 @Composable
 fun ChartScreen(
-    viewModel: ChartViewModel = viewModel(),
+    viewModel: ChartViewModel,
+    settings: AppSettings,
+    alerts: List<PriceAlert>,
+    onChangeChartType: (ChartType) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
     var inspectedCandle by remember(state.symbol, state.timeframe) { mutableStateOf<Candle?>(null) }
     var showSymbolDialog by remember { mutableStateOf(false) }
     var customSymbolInput by remember { mutableStateOf(state.symbol) }
 
-    // Chart navigation & trading tool states
     var autoScale by remember { mutableStateOf(true) }
     var logScale by remember { mutableStateOf(false) }
     var resetSignal by remember { mutableIntStateOf(0) }
     var activeTool by remember { mutableStateOf(DrawingTool.NONE) }
     var indicators by remember { mutableStateOf(IndicatorSettings()) }
     val drawings = remember(state.symbol) { mutableStateListOf<ChartDrawing>() }
+    var selectedDrawingId by remember(state.symbol) { mutableStateOf<String?>(null) }
 
     val activeCandle = inspectedCandle ?: state.candles.lastOrNull()
+    val symbolAlerts = remember(alerts, state.symbol) { alerts.filter { it.symbol == state.symbol } }
 
     if (showSymbolDialog) {
         AlertDialog(
@@ -81,9 +84,7 @@ fun ChartScreen(
                 TextButton(
                     onClick = {
                         val cleaned = customSymbolInput.trim().uppercase()
-                        if (cleaned.isNotEmpty()) {
-                            viewModel.selectSymbol(cleaned)
-                        }
+                        if (cleaned.isNotEmpty()) viewModel.selectSymbol(cleaned)
                         showSymbolDialog = false
                     }
                 ) { Text("Charger") }
@@ -98,14 +99,13 @@ fun ChartScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(DegenViewColors.Background)
-            .safeDrawingPadding()
     ) {
-        // 1. Top Header: Symbol + Price + Refresh + Engine Badge
+        // 1. Top Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(DegenViewColors.Surface)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -124,9 +124,9 @@ fun ChartScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = state.sourceSlug,
+                        text = state.timeframe.label,
                         color = DegenViewColors.TextSecondary,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
                             .background(DegenViewColors.SurfaceVariant)
@@ -159,45 +159,19 @@ fun ChartScreen(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                ToolChip(
-                    label = "AUTO",
-                    active = autoScale,
-                    onClick = { autoScale = !autoScale },
-                )
-                ToolChip(
-                    label = "LOG",
-                    active = logScale,
-                    onClick = { logScale = !logScale },
-                )
-                ToolChip(
-                    label = "⟲",
-                    active = false,
-                    onClick = {
-                        autoScale = true
-                        resetSignal++
-                    },
-                )
-                ToolChip(
-                    label = "↻",
-                    active = false,
-                    onClick = { viewModel.refresh() },
-                )
-                Text(
-                    text = if (state.usingRustNativeLib) "Rust" else "Live",
-                    color = DegenViewColors.Bullish,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(DegenViewColors.SurfaceVariant)
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                )
+                ToolChip("AUTO", autoScale) { autoScale = !autoScale }
+                ToolChip("LOG", logScale) { logScale = !logScale }
+                ToolChip("⟲", false) {
+                    autoScale = true
+                    resetSignal++
+                }
+                ToolChip("↻", false) { viewModel.refresh() }
             }
         }
 
-        // 2. OHLC Strip
+        // 2. OHLCV Strip
         if (activeCandle != null) {
             Row(
                 modifier = Modifier
@@ -213,7 +187,7 @@ fun ChartScreen(
             }
         }
 
-        // 3. Symbols + Timeframes + Indicators strip
+        // 3. Timeframes + Chart Types + Indicators
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -221,53 +195,39 @@ fun ChartScreen(
                 .padding(horizontal = 10.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            items(QUICK_SYMBOLS) { symbol ->
-                ToolChip(
-                    label = symbol.removeSuffix("USDT"),
-                    active = symbol == state.symbol,
-                    onClick = { viewModel.selectSymbol(symbol) },
-                )
-            }
-            item { Spacer(Modifier.width(4.dp)) }
             items(ChartTimeframe.entries) { tf ->
-                ToolChip(
-                    label = tf.label,
-                    active = tf == state.timeframe,
-                    onClick = { viewModel.selectTimeframe(tf) },
-                )
+                ToolChip(tf.label, tf == state.timeframe) { viewModel.selectTimeframe(tf) }
+            }
+            item { Spacer(Modifier.width(4.dp)) }
+            items(ChartType.entries) { ct ->
+                ToolChip(ct.label, settings.chartType == ct) { onChangeChartType(ct) }
             }
             item { Spacer(Modifier.width(4.dp)) }
             item {
-                ToolChip(
-                    label = "EMA20",
-                    active = indicators.showEma20,
-                    onClick = { indicators = indicators.copy(showEma20 = !indicators.showEma20) },
-                )
+                ToolChip("EMA20", indicators.showEma20) {
+                    indicators = indicators.copy(showEma20 = !indicators.showEma20)
+                }
             }
             item {
-                ToolChip(
-                    label = "EMA50",
-                    active = indicators.showEma50,
-                    onClick = { indicators = indicators.copy(showEma50 = !indicators.showEma50) },
-                )
+                ToolChip("EMA50", indicators.showEma50) {
+                    indicators = indicators.copy(showEma50 = !indicators.showEma50)
+                }
             }
             item {
-                ToolChip(
-                    label = "RSI",
-                    active = indicators.showRsi14,
-                    onClick = { indicators = indicators.copy(showRsi14 = !indicators.showRsi14) },
-                )
+                ToolChip("BB", indicators.showBollinger) {
+                    indicators = indicators.copy(showBollinger = !indicators.showBollinger)
+                }
+            }
+            item {
+                ToolChip("RSI", indicators.showRsi14) {
+                    indicators = indicators.copy(showRsi14 = !indicators.showRsi14)
+                }
             }
         }
 
-        Spacer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(DegenViewColors.Border)
-        )
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(DegenViewColors.Border))
 
-        // 4. Main Chart Area
+        // 4. Chart Canvas
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -276,11 +236,14 @@ fun ChartScreen(
             CandlestickCanvas(
                 candles = state.candles,
                 timeframe = state.timeframe,
+                settings = settings,
                 autoScale = autoScale,
                 logScale = logScale,
                 resetSignal = resetSignal,
                 activeTool = activeTool,
                 drawings = drawings,
+                selectedDrawingId = selectedDrawingId,
+                alerts = symbolAlerts,
                 indicators = indicators,
                 computePriceMarks = viewModel::computePriceMarks,
                 onAddDrawing = { drawing ->
@@ -289,9 +252,51 @@ fun ChartScreen(
                         activeTool = DrawingTool.NONE
                     }
                 },
+                onUpdateDrawing = { updated ->
+                    val idx = drawings.indexOfFirst { it.id == updated.id }
+                    if (idx >= 0) drawings[idx] = updated
+                },
+                onSelectDrawing = { selectedDrawingId = it },
                 onSelectCandle = { inspectedCandle = it },
                 modifier = Modifier.fillMaxSize(),
             )
+
+            // Floating hint when a drawing is selected (can be dragged or deleted)
+            if (selectedDrawingId != null) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(DegenViewColors.Surface.copy(alpha = 0.92f))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Glisser pour déplacer",
+                        color = DegenViewColors.TextSecondary,
+                        fontSize = 11.sp,
+                    )
+                    Text(
+                        text = "🗑 Supprimer",
+                        color = DegenViewColors.Bearish,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable {
+                            drawings.removeAll { it.id == selectedDrawingId }
+                            selectedDrawingId = null
+                        },
+                    )
+                    Text(
+                        text = "✓ OK",
+                        color = DegenViewColors.Bullish,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { selectedDrawingId = null },
+                    )
+                }
+            }
 
             if (state.isLoading) {
                 CircularProgressIndicator(
@@ -315,36 +320,29 @@ fun ChartScreen(
             }
         }
 
-        Spacer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(DegenViewColors.Border)
-        )
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(DegenViewColors.Border))
 
-        // 5. Bottom Trading Tools Bar
+        // 5. Trading Drawing Tools Bar
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(DegenViewColors.Surface)
-                .padding(horizontal = 10.dp, vertical = 7.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items(DrawingTool.entries) { tool ->
-                ToolChip(
-                    label = "${tool.icon} ${tool.label}",
-                    active = activeTool == tool,
-                    onClick = { activeTool = tool },
-                )
+                ToolChip("${tool.icon} ${tool.label}", activeTool == tool) {
+                    activeTool = tool
+                    if (tool != DrawingTool.NONE) selectedDrawingId = null
+                }
             }
             if (drawings.isNotEmpty()) {
                 item {
-                    ToolChip(
-                        label = "🗑 Effacer (${drawings.size})",
-                        active = false,
-                        onClick = { drawings.clear() },
-                    )
+                    ToolChip("🗑 Tout (${drawings.size})", false) {
+                        drawings.clear()
+                        selectedDrawingId = null
+                    }
                 }
             }
         }
@@ -366,7 +364,7 @@ private fun ToolChip(
             .clip(RoundedCornerShape(6.dp))
             .background(if (active) DegenViewColors.Accent else DegenViewColors.SurfaceVariant)
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
     )
 }
 
