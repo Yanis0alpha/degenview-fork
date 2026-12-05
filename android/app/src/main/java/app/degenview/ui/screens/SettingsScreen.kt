@@ -52,6 +52,13 @@ fun SettingsScreen(
         )
 
         SettingsToggleRow(
+            title = "Actualisation Live (1s)",
+            subtitle = "Met à jour les bougies et le prix chaque seconde",
+            checked = settings.autoRefresh1s,
+            onCheckedChange = { onUpdateSettings(settings.copy(autoRefresh1s = it)) },
+        )
+
+        SettingsToggleRow(
             title = "Afficher la grille",
             subtitle = "Lignes horizontales et verticales sur le graphique",
             checked = settings.showGrid,

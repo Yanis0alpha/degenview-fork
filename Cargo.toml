@@ -3,7 +3,7 @@
 # `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
 # the whole workspace and not only the app package.
 [workspace]
-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/android-ffi"]
+members = [".", "crates/market-core", "crates/market", "crates/chart-core"]
 default-members = [".", "crates/market-core", "crates/market", "crates/chart-core"]
 
 [workspace.package]

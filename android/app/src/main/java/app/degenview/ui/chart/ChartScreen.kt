@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,13 +45,18 @@ import app.degenview.data.DrawingTool
 import app.degenview.data.IndicatorSettings
 import app.degenview.data.PriceAlert
 import app.degenview.ui.theme.DegenViewColors
+import kotlinx.coroutines.delay
 
 @Composable
 fun ChartScreen(
     viewModel: ChartViewModel,
     settings: AppSettings,
     alerts: List<PriceAlert>,
+    indicators: IndicatorSettings,
+    onUpdateIndicators: (IndicatorSettings) -> Unit,
     onChangeChartType: (ChartType) -> Unit,
+    onToggleLive1s: () -> Unit,
+    onQuickPaperOrder: (isLong: Boolean) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
     var inspectedCandle by remember(state.symbol, state.timeframe) { mutableStateOf<Candle?>(null) }
@@ -61,11 +67,33 @@ fun ChartScreen(
     var logScale by remember { mutableStateOf(false) }
     var resetSignal by remember { mutableIntStateOf(0) }
     var activeTool by remember { mutableStateOf(DrawingTool.NONE) }
-    var indicators by remember { mutableStateOf(IndicatorSettings()) }
     val drawings = remember(state.symbol) { mutableStateListOf<ChartDrawing>() }
     var selectedDrawingId by remember(state.symbol) { mutableStateOf<String?>(null) }
 
-    val activeCandle = inspectedCandle ?: state.candles.lastOrNull()
+    // Bar Replay state
+    var replayMode by remember { mutableStateOf(false) }
+    var replayPlaying by remember { mutableStateOf(false) }
+    var replayCount by remember(state.symbol, state.timeframe) { mutableIntStateOf(80) }
+
+    LaunchedEffect(replayMode, replayPlaying, state.candles.size) {
+        if (replayMode && replayPlaying) {
+            while (replayMode && replayPlaying && replayCount < state.candles.size) {
+                delay(650L)
+                replayCount = (replayCount + 1).coerceAtMost(state.candles.size)
+            }
+            replayPlaying = false
+        }
+    }
+
+    val displayedCandles = remember(state.candles, replayMode, replayCount) {
+        if (replayMode && state.candles.size > 20) {
+            state.candles.take(replayCount.coerceIn(20, state.candles.size))
+        } else {
+            state.candles
+        }
+    }
+
+    val activeCandle = inspectedCandle ?: displayedCandles.lastOrNull()
     val symbolAlerts = remember(alerts, state.symbol) { alerts.filter { it.symbol == state.symbol } }
 
     if (showSymbolDialog) {
@@ -124,12 +152,14 @@ fun ChartScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = state.timeframe.label,
-                        color = DegenViewColors.TextSecondary,
-                        fontSize = 11.sp,
+                        text = if (settings.autoRefresh1s) "● LIVE 1s" else "PAUSE",
+                        color = if (settings.autoRefresh1s) DegenViewColors.Bullish else DegenViewColors.TextSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
                             .background(DegenViewColors.SurfaceVariant)
+                            .clickable { onToggleLive1s() }
                             .padding(horizontal = 5.dp, vertical = 2.dp),
                     )
                 }
@@ -163,31 +193,86 @@ fun ChartScreen(
             ) {
                 ToolChip("AUTO", autoScale) { autoScale = !autoScale }
                 ToolChip("LOG", logScale) { logScale = !logScale }
+                ToolChip("⏪", replayMode) {
+                    replayMode = !replayMode
+                    replayPlaying = false
+                    if (replayMode) replayCount = (state.candles.size / 2).coerceAtLeast(25)
+                }
                 ToolChip("⟲", false) {
                     autoScale = true
                     resetSignal++
                 }
-                ToolChip("↻", false) { viewModel.refresh() }
             }
         }
 
-        // 2. OHLCV Strip
-        if (activeCandle != null) {
+        // 2. OHLCV + Quick Buy/Sell Paper Trading Strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(DegenViewColors.Background)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (activeCandle != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OhlcTag("O", activeCandle.open)
+                    OhlcTag("H", activeCandle.high)
+                    OhlcTag("L", activeCandle.low)
+                    OhlcTag("C", activeCandle.close)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "BUY",
+                    color = DegenViewColors.TextPrimary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(DegenViewColors.Bullish)
+                        .clickable { onQuickPaperOrder(true) }
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+                Text(
+                    text = "SELL",
+                    color = DegenViewColors.TextPrimary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(DegenViewColors.Bearish)
+                        .clickable { onQuickPaperOrder(false) }
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
+        }
+
+        // 3. Bar Replay Controls (when active)
+        if (replayMode) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(DegenViewColors.Background)
-                    .padding(horizontal = 12.dp, vertical = 3.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .background(DegenViewColors.SurfaceVariant)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                OhlcTag("O", activeCandle.open)
-                OhlcTag("H", activeCandle.high)
-                OhlcTag("L", activeCandle.low)
-                OhlcTag("C", activeCandle.close)
+                Text(
+                    text = "Bar Replay (${displayedCandles.size}/${state.candles.size})",
+                    color = DegenViewColors.Warning,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ToolChip("⏮", false) { replayCount = (replayCount - 10).coerceAtLeast(20) }
+                    ToolChip(if (replayPlaying) "⏸" else "▶", replayPlaying) { replayPlaying = !replayPlaying }
+                    ToolChip("⏭", false) { replayCount = (replayCount + 1).coerceAtMost(state.candles.size) }
+                }
             }
         }
 
-        // 3. Timeframes + Chart Types + Indicators
+        // 4. Timeframes + Chart Types + Indicators
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -205,36 +290,36 @@ fun ChartScreen(
             item { Spacer(Modifier.width(4.dp)) }
             item {
                 ToolChip("EMA20", indicators.showEma20) {
-                    indicators = indicators.copy(showEma20 = !indicators.showEma20)
+                    onUpdateIndicators(indicators.copy(showEma20 = !indicators.showEma20))
                 }
             }
             item {
                 ToolChip("EMA50", indicators.showEma50) {
-                    indicators = indicators.copy(showEma50 = !indicators.showEma50)
+                    onUpdateIndicators(indicators.copy(showEma50 = !indicators.showEma50))
                 }
             }
             item {
                 ToolChip("BB", indicators.showBollinger) {
-                    indicators = indicators.copy(showBollinger = !indicators.showBollinger)
+                    onUpdateIndicators(indicators.copy(showBollinger = !indicators.showBollinger))
                 }
             }
             item {
                 ToolChip("RSI", indicators.showRsi14) {
-                    indicators = indicators.copy(showRsi14 = !indicators.showRsi14)
+                    onUpdateIndicators(indicators.copy(showRsi14 = !indicators.showRsi14))
                 }
             }
         }
 
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(DegenViewColors.Border))
 
-        // 4. Chart Canvas
+        // 5. Chart Canvas
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
         ) {
             CandlestickCanvas(
-                candles = state.candles,
+                candles = displayedCandles,
                 timeframe = state.timeframe,
                 settings = settings,
                 autoScale = autoScale,
@@ -261,7 +346,6 @@ fun ChartScreen(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            // Floating hint when a drawing is selected (can be dragged or deleted)
             if (selectedDrawingId != null) {
                 Row(
                     modifier = Modifier
@@ -273,11 +357,7 @@ fun ChartScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "Glisser pour déplacer",
-                        color = DegenViewColors.TextSecondary,
-                        fontSize = 11.sp,
-                    )
+                    Text("Glisser pour déplacer", color = DegenViewColors.TextSecondary, fontSize = 11.sp)
                     Text(
                         text = "🗑 Supprimer",
                         color = DegenViewColors.Bearish,
@@ -298,7 +378,7 @@ fun ChartScreen(
                 }
             }
 
-            if (state.isLoading) {
+            if (state.isLoading && displayedCandles.isEmpty()) {
                 CircularProgressIndicator(
                     color = DegenViewColors.Accent,
                     modifier = Modifier.align(Alignment.Center),
@@ -322,7 +402,7 @@ fun ChartScreen(
 
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(DegenViewColors.Border))
 
-        // 5. Trading Drawing Tools Bar
+        // 6. Trading Drawing Tools Bar
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -374,13 +454,13 @@ private fun OhlcTag(label: String, value: Double) {
         Text(
             text = "$label ",
             color = DegenViewColors.TextSecondary,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             fontFamily = FontFamily.Monospace,
         )
         Text(
             text = formatHeaderPrice(value),
             color = DegenViewColors.TextPrimary,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             fontFamily = FontFamily.Monospace,
         )
     }

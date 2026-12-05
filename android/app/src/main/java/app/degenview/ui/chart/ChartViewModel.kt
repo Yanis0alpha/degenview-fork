@@ -8,10 +8,13 @@ import app.degenview.data.DefaultRustEngineBridge
 import app.degenview.data.PriceMark
 import app.degenview.data.RustEngineBridge
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class ChartViewModel(
@@ -23,22 +26,31 @@ class ChartViewModel(
     )
     val uiState: StateFlow<ChartUiState> = _uiState.asStateFlow()
 
+    private var livePollingJob: Job? = null
+    private var liveEnabled: Boolean = true
+
     init {
-        loadCandles()
+        loadCandles(silent = false)
+        startLivePolling()
+    }
+
+    fun setLiveRefreshEnabled(enabled: Boolean) {
+        liveEnabled = enabled
+        if (enabled) startLivePolling() else livePollingJob?.cancel()
     }
 
     fun selectSymbol(symbol: String) {
         _uiState.update { it.copy(symbol = symbol) }
-        loadCandles()
+        loadCandles(silent = false)
     }
 
     fun selectTimeframe(timeframe: ChartTimeframe) {
         _uiState.update { it.copy(timeframe = timeframe) }
-        loadCandles()
+        loadCandles(silent = false)
     }
 
     fun refresh() {
-        loadCandles()
+        loadCandles(silent = false)
     }
 
     fun computePriceMarks(
@@ -57,30 +69,50 @@ class ChartViewModel(
         )
     }
 
-    private fun loadCandles() {
-        val current = _uiState.value
-        viewModelScope.launch(Dispatchers.IO) {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            runCatching {
-                engine.fetchKlines(
-                    sourceSlug = current.sourceSlug,
-                    symbol = current.symbol,
-                    interval = current.timeframe.binanceInterval,
-                    limit = 200,
-                )
-            }.onSuccess { candles ->
-                _uiState.update {
-                    it.copy(
-                        candles = candles,
-                        isLoading = false,
-                        error = null,
-                    )
+    private fun startLivePolling() {
+        livePollingJob?.cancel()
+        livePollingJob = viewModelScope.launch(Dispatchers.IO) {
+            while (isActive && liveEnabled) {
+                delay(1_000L)
+                if (liveEnabled) {
+                    loadCandlesSync(silent = true)
                 }
-            }.onFailure { err ->
+            }
+        }
+    }
+
+    private fun loadCandles(silent: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            loadCandlesSync(silent)
+        }
+    }
+
+    private fun loadCandlesSync(silent: Boolean) {
+        val current = _uiState.value
+        if (!silent) {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+        }
+        runCatching {
+            engine.fetchKlines(
+                sourceSlug = current.sourceSlug,
+                symbol = current.symbol,
+                interval = current.timeframe.binanceInterval,
+                limit = 200,
+            )
+        }.onSuccess { candles ->
+            _uiState.update {
+                it.copy(
+                    candles = candles,
+                    isLoading = false,
+                    error = null,
+                )
+            }
+        }.onFailure { err ->
+            if (!silent) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = err.message ?: "Failed to load market data",
+                        error = err.message ?: "Erreur réseau",
                     )
                 }
             }
