@@ -69,6 +69,7 @@ fun CandlestickCanvas(
     onUpdateDrawing: (ChartDrawing) -> Unit,
     onSelectDrawing: (String?) -> Unit,
     onSelectCandle: (Candle?) -> Unit,
+    onDisableAutoScale: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalDegenPalette.current
@@ -332,10 +333,27 @@ fun CandlestickCanvas(
                 )
             }
             .pointerInput(displayCandles, autoScale, selectedDrawingId, drawings, activeDragHandle, indicators.showRsi14) {
-                detectTransformGestures { _, pan, zoom, _ ->
+                detectTransformGestures { centroid, pan, zoom, _ ->
                     if (displayCandles.isEmpty()) return@detectTransformGestures
                     crosshairX = null
                     onSelectCandle(null)
+
+                    // Vertical zoom when dragging on the right price axis bar!
+                    if (centroid.x >= size.width - 164f) {
+                        if (autoScale) onDisableAutoScale()
+                        if (!manualTop.isFinite() || !manualBottom.isFinite()) {
+                            val (t, b) = computeAutoBounds()
+                            manualTop = t
+                            manualBottom = b
+                        }
+                        val mid = (manualTop + manualBottom) / 2.0
+                        val half = ((manualTop - manualBottom) / 2.0).coerceAtLeast(1e-6)
+                        val factor = exp((pan.y / 220f).toDouble()).coerceIn(0.85, 1.18)
+                        val newHalf = (half * factor).coerceAtLeast(1e-6)
+                        manualTop = mid + newHalf
+                        manualBottom = mid - newHalf
+                        return@detectTransformGestures
+                    }
 
                     // If a drawing is selected and user drags (no pinch zoom), move the drawing!
                     val selId = selectedDrawingId
