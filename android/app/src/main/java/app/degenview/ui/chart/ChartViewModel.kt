@@ -46,12 +46,14 @@ class ChartViewModel(
         bottom: Double,
         heightPx: Float,
         fontSizePx: Float,
+        logarithmic: Boolean = false,
     ): List<PriceMark> {
         return engine.priceAxisMarks(
             top = top,
             bottom = bottom,
             heightPx = heightPx,
             fontSizePx = fontSizePx,
+            logarithmic = logarithmic,
         )
     }
 
