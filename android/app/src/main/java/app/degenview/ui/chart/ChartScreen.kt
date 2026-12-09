@@ -422,7 +422,7 @@ fun ChartScreen(
                             }
                         }
 
-                        // M3 Expressive Connected Button Group: AUTO | LOG | Reset | Hide UI
+                        // M3 Expressive Connected Button Group: AUTO | LOG | Reset
                         M3ConnectedButtonGroupRow(
                             items = listOf(
                                 ButtonGroupItem(
@@ -442,11 +442,6 @@ fun ChartScreen(
                                         autoScale = true
                                         resetSignal++
                                     },
-                                ),
-                                ButtonGroupItem(
-                                    icon = Icons.Rounded.VisibilityOff,
-                                    selected = false,
-                                    onClick = onToggleUiHidden,
                                 ),
                             )
                         )
@@ -644,7 +639,7 @@ fun ChartScreen(
                         )
                     )
 
-                    // Bottom-Right Connected Group: Drawing Tools | Indicators | Replay
+                    // Bottom-Right Connected Group: Drawing Tools | Indicators | Replay | Hide UI
                     M3ConnectedButtonGroupRow(
                         items = listOf(
                             ButtonGroupItem(
@@ -665,6 +660,11 @@ fun ChartScreen(
                                     replayPlaying = false
                                     if (replayMode) replayCount = (state.candles.size / 2).coerceAtLeast(25)
                                 },
+                            ),
+                            ButtonGroupItem(
+                                icon = Icons.Rounded.VisibilityOff,
+                                selected = false,
+                                onClick = onToggleUiHidden,
                             ),
                         )
                     )
