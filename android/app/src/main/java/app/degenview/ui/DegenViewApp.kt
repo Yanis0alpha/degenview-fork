@@ -294,55 +294,56 @@ fun DegenViewApp(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        horizontalArrangement = Arrangement.SpaceAround,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AppTab.entries.forEachIndexed { idx, tab ->
+                        AppTab.entries.forEach { tab ->
                             val selected = currentTab == tab
-                            val isFirst = idx == 0
-                            val isLast = idx == AppTab.entries.lastIndex
-                            val bgColor by animateColorAsState(
-                                targetValue = if (selected) DegenViewColors.Accent else DegenViewColors.SurfaceVariant,
+                            val pillColor by animateColorAsState(
+                                targetValue = if (selected) DegenViewColors.AccentContainer else Color.Transparent,
                                 label = "navPill",
                             )
-                            val contentColor by animateColorAsState(
-                                targetValue = if (selected) DegenViewColors.OnAccent else DegenViewColors.TextSecondary,
-                                label = "navContent",
+                            val iconColor by animateColorAsState(
+                                targetValue = if (selected) DegenViewColors.OnAccentContainer else DegenViewColors.TextSecondary,
+                                label = "navIcon",
                             )
-                            val segShape = RoundedCornerShape(
-                                topStart = if (isFirst || selected) 20.dp else 4.dp,
-                                bottomStart = if (isFirst || selected) 20.dp else 4.dp,
-                                topEnd = if (isLast || selected) 20.dp else 4.dp,
-                                bottomEnd = if (isLast || selected) 20.dp else 4.dp,
+                            val labelColor by animateColorAsState(
+                                targetValue = if (selected) DegenViewColors.TextPrimary else DegenViewColors.TextSecondary,
+                                label = "navLabel",
                             )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
                                 modifier = Modifier
-                                    .weight(if (selected) 1.55f else 1f)
-                                    .clip(segShape)
-                                    .background(bgColor)
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(16.dp))
                                     .clickable {
                                         currentTab = tab
                                         uiHidden = false
                                     }
-                                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                                    .padding(vertical = 4.dp),
                             ) {
-                                Icon(
-                                    imageVector = tabIcon(tab),
-                                    contentDescription = tab.label,
-                                    tint = contentColor,
-                                    modifier = Modifier.size(19.dp),
-                                )
-                                if (selected) {
-                                    Text(
-                                        text = " ${tab.label}",
-                                        color = contentColor,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(pillColor)
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = tabIcon(tab),
+                                        contentDescription = tab.label,
+                                        tint = iconColor,
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
+                                Text(
+                                    text = tab.label,
+                                    color = labelColor,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }
