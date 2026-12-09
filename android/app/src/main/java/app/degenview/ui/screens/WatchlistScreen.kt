@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import app.degenview.data.WatchlistGroup
 import app.degenview.ui.components.ButtonGroupItem
 import app.degenview.ui.components.M3ConnectedButtonGroupRow
+import app.degenview.ui.components.M3ExpressiveBackdrop
 import app.degenview.ui.theme.DegenViewColors
 import app.degenview.ui.theme.LocalUiOpacity
 
