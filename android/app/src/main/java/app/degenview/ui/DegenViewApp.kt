@@ -276,7 +276,7 @@ fun DegenViewApp(
                 }
             } else {
                 val navShape = if (currentTab == AppTab.CHART) {
-                    RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 26.dp, bottomEnd = 26.dp)
+                    RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 26.dp, bottomEnd = 26.dp)
                 } else {
                     RoundedCornerShape(26.dp)
                 }
