@@ -858,38 +858,72 @@ fun CandlestickCanvas(
             }
         }
 
-        // 7. Last price line + Rounded Price & Candle Countdown Pill on Right Axis
+        // 7. Live price + countdown pill (always from the REAL latest candle)
+        //    + secondary pill for the last visible closed candle when scrolled into the past
         if (settings.showLastPriceLine) {
-            val lastCandle = slice.last()
-            val lastY = priceToY(lastCandle.close)
-            val lastColor = if (lastCandle.isUp) palette.bullish else palette.bearish
-            if (lastY in 0f..priceHeight) {
-                drawLine(lastColor.copy(alpha = 0.8f), Offset(0f, lastY), Offset(chartWidth, lastY), 1.5f, pathEffect = dashEffect)
+            val liveCandle = displayCandles.last()
+            val liveY = priceToY(liveCandle.close)
+            val liveColor = if (liveCandle.isUp) palette.bullish else palette.bearish
+            val isScrolledToPast = endIndex < displayCandles.size
 
-                val pillH = 52f
-                val pillTop = (lastY - pillH / 2f).coerceIn(2f, (priceHeight - pillH - 2f).coerceAtLeast(2f))
-                drawRoundRect(
-                    color = lastColor,
-                    topLeft = Offset(chartWidth + 4f, pillTop),
-                    size = Size(priceAxisWidth - 8f, pillH),
-                    cornerRadius = CornerRadius(12f, 12f),
-                )
-                val remainingMs = (lastCandle.closeTime - System.currentTimeMillis()).coerceAtLeast(0L)
-                val countdown = formatCountdown(remainingMs)
-                drawIntoCanvas { canvas ->
-                    canvas.nativeCanvas.drawText(
-                        formatPrice(lastCandle.close),
-                        chartWidth + 12f,
-                        pillTop + 21f,
-                        badgePaint,
+            // Secondary pill when scrolled into the past (shows the last visible closed candle)
+            if (isScrolledToPast) {
+                val visibleLast = slice.last()
+                val visY = priceToY(visibleLast.close)
+                if (visY in 0f..priceHeight) {
+                    drawLine(palette.textSecondary.copy(alpha = 0.55f), Offset(0f, visY), Offset(chartWidth, visY), 1.2f, pathEffect = dashEffect)
+                    val visPillH = 44f
+                    val visTop = (visY - visPillH / 2f).coerceIn(2f, (priceHeight - visPillH - 2f).coerceAtLeast(2f))
+                    drawRoundRect(
+                        color = palette.surfaceVariant,
+                        topLeft = Offset(chartWidth + 4f, visTop),
+                        size = Size(priceAxisWidth - 8f, visPillH),
+                        cornerRadius = CornerRadius(10f, 10f),
                     )
-                    canvas.nativeCanvas.drawText(
-                        countdown,
-                        chartWidth + 12f,
-                        pillTop + 43f,
-                        badgePaint,
-                    )
+                    drawIntoCanvas { canvas ->
+                        canvas.nativeCanvas.drawText(
+                            formatPrice(visibleLast.close),
+                            chartWidth + 12f,
+                            visTop + 19f,
+                            labelPaintBold,
+                        )
+                        canvas.nativeCanvas.drawText(
+                            "Clôturée",
+                            chartWidth + 12f,
+                            visTop + 37f,
+                            labelPaintRegular,
+                        )
+                    }
                 }
+            }
+
+            // Primary Live Price + Countdown pill (clamped to top/bottom of axis if scrolled away)
+            if (liveY in 0f..priceHeight) {
+                drawLine(liveColor.copy(alpha = 0.8f), Offset(0f, liveY), Offset(chartWidth, liveY), 1.5f, pathEffect = dashEffect)
+            }
+            val pillH = 52f
+            val pillTop = (liveY - pillH / 2f).coerceIn(2f, (priceHeight - pillH - 2f).coerceAtLeast(2f))
+            drawRoundRect(
+                color = liveColor,
+                topLeft = Offset(chartWidth + 4f, pillTop),
+                size = Size(priceAxisWidth - 8f, pillH),
+                cornerRadius = CornerRadius(12f, 12f),
+            )
+            val remainingMs = (liveCandle.closeTime - System.currentTimeMillis()).coerceAtLeast(0L)
+            val countdown = formatCountdown(remainingMs)
+            drawIntoCanvas { canvas ->
+                canvas.nativeCanvas.drawText(
+                    formatPrice(liveCandle.close),
+                    chartWidth + 12f,
+                    pillTop + 21f,
+                    badgePaint,
+                )
+                canvas.nativeCanvas.drawText(
+                    countdown,
+                    chartWidth + 12f,
+                    pillTop + 43f,
+                    badgePaint,
+                )
             }
         }
 
