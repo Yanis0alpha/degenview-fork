@@ -129,6 +129,16 @@ fun DegenViewApp(
                     onQuickPaperOrder = { isLong -> openPaperOrder(isLong, 1000.0) },
                     uiHidden = uiHidden,
                     onToggleUiHidden = { uiHidden = !uiHidden },
+                    floatingNavBar = {
+                        FloatingNavBar(
+                            currentTab = currentTab,
+                            connectedToTop = true,
+                            onSelectTab = { tab ->
+                                currentTab = tab
+                                uiHidden = false
+                            },
+                        )
+                    },
                 )
 
                 AppTab.WATCHLIST -> Box(
@@ -257,7 +267,7 @@ fun DegenViewApp(
                 }
             }
 
-            // Material 3 Expressive Floating Pill Navigation Bar (or Reappear FAB when hidden)
+            // Reappear FAB when UI is hidden on Chart tab; standalone FloatingNavBar on non-Chart tabs
             if (currentTab == AppTab.CHART && uiHidden) {
                 FloatingActionButton(
                     onClick = { uiHidden = false },
@@ -274,79 +284,96 @@ fun DegenViewApp(
                         contentDescription = "Afficher l'interface",
                     )
                 }
-            } else {
-                val navShape = if (currentTab == AppTab.CHART) {
-                    RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 26.dp, bottomEnd = 26.dp)
-                } else {
-                    RoundedCornerShape(26.dp)
-                }
-                Surface(
-                    shape = navShape,
-                    color = DegenViewColors.Surface.copy(alpha = 0.94f),
-                    shadowElevation = 10.dp,
+            } else if (currentTab != AppTab.CHART) {
+                Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
                         .padding(horizontal = 14.dp, vertical = 10.dp)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
                 ) {
-                    Row(
+                    FloatingNavBar(
+                        currentTab = currentTab,
+                        connectedToTop = false,
+                        onSelectTab = { tab ->
+                            currentTab = tab
+                            uiHidden = false
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingNavBar(
+    currentTab: AppTab,
+    connectedToTop: Boolean,
+    onSelectTab: (AppTab) -> Unit,
+) {
+    val navShape = if (connectedToTop) {
+        RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 26.dp, bottomEnd = 26.dp)
+    } else {
+        RoundedCornerShape(26.dp)
+    }
+    Surface(
+        shape = navShape,
+        color = DegenViewColors.Surface.copy(alpha = 0.94f),
+        shadowElevation = 10.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppTab.entries.forEach { tab ->
+                val selected = currentTab == tab
+                val pillColor by animateColorAsState(
+                    targetValue = if (selected) DegenViewColors.AccentContainer else Color.Transparent,
+                    label = "navPill",
+                )
+                val iconColor by animateColorAsState(
+                    targetValue = if (selected) DegenViewColors.OnAccentContainer else DegenViewColors.TextSecondary,
+                    label = "navIcon",
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (selected) DegenViewColors.TextPrimary else DegenViewColors.TextSecondary,
+                    label = "navLabel",
+                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onSelectTab(tab) }
+                        .padding(vertical = 4.dp),
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceAround,
-                        verticalAlignment = Alignment.CenterVertically,
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(pillColor)
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        AppTab.entries.forEach { tab ->
-                            val selected = currentTab == tab
-                            val pillColor by animateColorAsState(
-                                targetValue = if (selected) DegenViewColors.AccentContainer else Color.Transparent,
-                                label = "navPill",
-                            )
-                            val iconColor by animateColorAsState(
-                                targetValue = if (selected) DegenViewColors.OnAccentContainer else DegenViewColors.TextSecondary,
-                                label = "navIcon",
-                            )
-                            val labelColor by animateColorAsState(
-                                targetValue = if (selected) DegenViewColors.TextPrimary else DegenViewColors.TextSecondary,
-                                label = "navLabel",
-                            )
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable {
-                                        currentTab = tab
-                                        uiHidden = false
-                                    }
-                                    .padding(vertical = 4.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(pillColor)
-                                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = tabIcon(tab),
-                                        contentDescription = tab.label,
-                                        tint = iconColor,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                                Text(
-                                    text = tab.label,
-                                    color = labelColor,
-                                    fontSize = 10.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
+                        Icon(
+                            imageVector = tabIcon(tab),
+                            contentDescription = tab.label,
+                            tint = iconColor,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
+                    Text(
+                        text = tab.label,
+                        color = labelColor,
+                        fontSize = 10.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
                 }
             }
         }

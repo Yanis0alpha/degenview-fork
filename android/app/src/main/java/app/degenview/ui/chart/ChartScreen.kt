@@ -109,6 +109,7 @@ fun ChartScreen(
     onQuickPaperOrder: (isLong: Boolean) -> Unit,
     uiHidden: Boolean = false,
     onToggleUiHidden: () -> Unit = {},
+    floatingNavBar: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     var inspectedCandle by remember(state.symbol, state.timeframe) { mutableStateOf<Candle?>(null) }
@@ -668,6 +669,9 @@ fun ChartScreen(
                     )
                 }
             }
+
+            // Bottom piece of the vertical connected dock: Material 3 Navigation Bar
+            floatingNavBar()
         }
     }
 }
