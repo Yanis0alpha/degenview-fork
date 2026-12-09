@@ -7,7 +7,7 @@ enum class AppTab(val label: String) {
     CHART("Graphique"),
     PORTFOLIO("Portfolio"),
     PINE("Pine"),
-    MORE("Plus"),
+    SETTINGS("Paramètres"),
 }
 
 enum class ChartType(val label: String) {
