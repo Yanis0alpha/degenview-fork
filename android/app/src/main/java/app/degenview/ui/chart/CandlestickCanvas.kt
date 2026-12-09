@@ -407,7 +407,8 @@ fun CandlestickCanvas(
                     crosshairX = null
                     onSelectCandle(null)
 
-                    // Vertical zoom when dragging on the right price axis bar!
+                    // Vertical zoom when dragging on the right price axis bar (TradingView style):
+                    // Drag UP -> stretch candles taller | Drag DOWN -> compress candles
                     if (centroid.x >= size.width - 164f) {
                         if (autoScale) onDisableAutoScale()
                         if (!manualTop.isFinite() || !manualBottom.isFinite()) {
@@ -417,7 +418,7 @@ fun CandlestickCanvas(
                         }
                         val mid = (manualTop + manualBottom) / 2.0
                         val half = ((manualTop - manualBottom) / 2.0).coerceAtLeast(1e-6)
-                        val factor = exp((pan.y / 220f).toDouble()).coerceIn(0.85, 1.18)
+                        val factor = exp((pan.y / 140f).toDouble()).coerceIn(0.75, 1.35)
                         val newHalf = (half * factor).coerceAtLeast(1e-6)
                         manualTop = mid + newHalf
                         manualBottom = mid - newHalf
