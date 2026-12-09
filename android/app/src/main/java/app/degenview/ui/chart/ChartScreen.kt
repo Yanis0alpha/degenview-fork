@@ -554,13 +554,13 @@ fun ChartScreen(
             }
         }
 
-        // 3. Floating Bottom Tools Bar (separated cleanly above the Material 3 Expressive Nav Bar)
+        // 3. Floating Bottom Tools Bar (clearly separated above the Material 3 Expressive Nav Bar)
         if (!uiHidden) Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(start = 14.dp, end = 14.dp, bottom = 84.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(start = 14.dp, end = 14.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Floating Bar Replay Controller (when Replay is active)
             if (replayMode) {
