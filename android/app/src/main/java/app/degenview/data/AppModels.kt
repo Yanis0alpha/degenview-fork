@@ -68,4 +68,5 @@ data class AppSettings(
     val showVolume: Boolean = true,
     val showLastPriceLine: Boolean = true,
     val chartType: ChartType = ChartType.CANDLES,
+    val uiOpacity: Float = 0.85f,
 )

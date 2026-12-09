@@ -68,7 +68,7 @@ private fun tabIcon(tab: AppTab): ImageVector = when (tab) {
     AppTab.CHART -> Icons.Rounded.CandlestickChart
     AppTab.PORTFOLIO -> Icons.Rounded.AccountBalanceWallet
     AppTab.PINE -> Icons.Rounded.Code
-    AppTab.MORE -> Icons.Rounded.Tune
+    AppTab.SETTINGS -> Icons.Rounded.Settings
 }
 
 @Composable
@@ -119,7 +119,10 @@ fun DegenViewApp(
         )
     }
 
-    DegenViewTheme(darkTheme = settings.darkTheme) {
+    DegenViewTheme(
+        darkTheme = settings.darkTheme,
+        uiOpacity = settings.uiOpacity,
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -244,52 +247,18 @@ fun DegenViewApp(
                     )
                 }
 
-                AppTab.MORE -> Column(
+                AppTab.SETTINGS -> Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .statusBarsPadding()
                         .navigationBarsPadding()
                         .padding(bottom = 80.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(DegenViewColors.Surface)
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        MoreSubTabChip(
-                            icon = Icons.Rounded.Notifications,
-                            label = "Alertes",
-                            active = moreSubTab == "ALERTS",
-                            onClick = { moreSubTab = "ALERTS" },
-                        )
-                        MoreSubTabChip(
-                            icon = Icons.Rounded.Settings,
-                            label = "Paramètres",
-                            active = moreSubTab == "SETTINGS",
-                            onClick = { moreSubTab = "SETTINGS" },
-                        )
-                    }
-                    if (moreSubTab == "ALERTS") {
-                        AlertsScreen(
-                            currentSymbol = chartState.symbol,
-                            currentPrice = currentPrice,
-                            alerts = alerts,
-                            onAddAlert = { alerts.add(0, it) },
-                            onToggleAlert = { id ->
-                                val idx = alerts.indexOfFirst { it.id == id }
-                                if (idx >= 0) alerts[idx] = alerts[idx].copy(enabled = !alerts[idx].enabled)
-                            },
-                            onDeleteAlert = { id -> alerts.removeAll { it.id == id } },
-                        )
-                    } else {
-                        SettingsScreen(
-                            settings = settings,
-                            usingRustNativeLib = chartState.usingRustNativeLib,
-                            onUpdateSettings = { settings = it },
-                        )
-                    }
+                    SettingsScreen(
+                        settings = settings,
+                        usingRustNativeLib = chartState.usingRustNativeLib,
+                        onUpdateSettings = { settings = it },
+                    )
                 }
             }
 

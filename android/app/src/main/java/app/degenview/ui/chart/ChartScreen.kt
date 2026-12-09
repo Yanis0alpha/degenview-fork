@@ -81,6 +81,7 @@ import app.degenview.ui.components.ButtonGroupItem
 import app.degenview.ui.components.FrostedSurface
 import app.degenview.ui.components.M3ConnectedButtonGroupRow
 import app.degenview.ui.theme.DegenViewColors
+import app.degenview.ui.theme.LocalUiOpacity
 import kotlinx.coroutines.delay
 
 private enum class ActiveSheet { NONE, TIMEFRAME, TOOLS, INDICATORS }
@@ -180,7 +181,7 @@ fun ChartScreen(
     if (activeSheet != ActiveSheet.NONE) {
         ModalBottomSheet(
             onDismissRequest = { activeSheet = ActiveSheet.NONE },
-            containerColor = DegenViewColors.Surface,
+            containerColor = DegenViewColors.Surface.copy(alpha = LocalUiOpacity.current),
         ) {
             Column(
                 modifier = Modifier

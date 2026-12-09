@@ -46,6 +46,7 @@ import app.degenview.data.WatchlistGroup
 import app.degenview.ui.components.ButtonGroupItem
 import app.degenview.ui.components.M3ConnectedButtonGroupRow
 import app.degenview.ui.theme.DegenViewColors
+import app.degenview.ui.theme.LocalUiOpacity
 
 @Composable
 fun WatchlistScreen(
@@ -235,7 +236,10 @@ fun WatchlistScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(itemShape)
-                                .background(if (isSelected) DegenViewColors.AccentContainer else DegenViewColors.Surface)
+                                .background(
+                                    if (isSelected) DegenViewColors.AccentContainer.copy(alpha = LocalUiOpacity.current)
+                                    else DegenViewColors.Surface.copy(alpha = LocalUiOpacity.current)
+                                )
                                 .clickable { onSelectSymbol(symbol) }
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,

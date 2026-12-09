@@ -63,6 +63,7 @@ val LightPalette = DegenPalette(
 )
 
 val LocalDegenPalette = staticCompositionLocalOf { DarkPalette }
+val LocalUiOpacity = staticCompositionLocalOf { 0.85f }
 
 object DegenViewColors {
     val Background @Composable get() = LocalDegenPalette.current.background
@@ -84,6 +85,7 @@ object DegenViewColors {
 fun DegenViewTheme(
     darkTheme: Boolean = true,
     dynamicColor: Boolean = true,
+    uiOpacity: Float = 0.85f,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -129,7 +131,10 @@ fun DegenViewTheme(
         textSecondary = colorScheme.onSurfaceVariant,
     )
 
-    CompositionLocalProvider(LocalDegenPalette provides palette) {
+    CompositionLocalProvider(
+        LocalDegenPalette provides palette,
+        LocalUiOpacity provides uiOpacity.coerceIn(0.3f, 1.0f),
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             content = content,
