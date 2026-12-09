@@ -54,6 +54,7 @@ import app.degenview.data.PriceAlert
 import app.degenview.data.WatchlistGroup
 import app.degenview.ui.chart.ChartScreen
 import app.degenview.ui.chart.ChartViewModel
+import app.degenview.ui.components.FrostedSurface
 import app.degenview.ui.screens.AlertsScreen
 import app.degenview.ui.screens.PineStudioScreen
 import app.degenview.ui.screens.PortfolioScreen
@@ -342,9 +343,8 @@ private fun FloatingNavBar(
     } else {
         RoundedCornerShape(26.dp)
     }
-    Surface(
+    FrostedSurface(
         shape = navShape,
-        color = DegenViewColors.Surface.copy(alpha = 0.94f),
         shadowElevation = 10.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {

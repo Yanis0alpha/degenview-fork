@@ -78,6 +78,7 @@ import app.degenview.data.DrawingTool
 import app.degenview.data.IndicatorSettings
 import app.degenview.data.PriceAlert
 import app.degenview.ui.components.ButtonGroupItem
+import app.degenview.ui.components.FrostedSurface
 import app.degenview.ui.components.M3ConnectedButtonGroupRow
 import app.degenview.ui.theme.DegenViewColors
 import kotlinx.coroutines.delay
@@ -358,9 +359,8 @@ fun ChartScreen(
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Surface(
+            FrostedSurface(
                 shape = RoundedCornerShape(22.dp),
-                color = DegenViewColors.Surface.copy(alpha = 0.90f),
                 shadowElevation = 6.dp,
             ) {
                 Column(
@@ -611,9 +611,8 @@ fun ChartScreen(
             }
 
             // Main Floating Chart Tools Bar (top-connected piece of the vertical dock)
-            Surface(
+            FrostedSurface(
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
-                color = DegenViewColors.Surface.copy(alpha = 0.94f),
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
