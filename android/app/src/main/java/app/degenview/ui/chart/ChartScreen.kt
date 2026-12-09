@@ -12,14 +12,42 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CropSquare
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.HorizontalRule
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PanTool
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.ShowChart
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.StackedLineChart
+import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +62,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,6 +80,18 @@ import app.degenview.ui.theme.DegenViewColors
 import kotlinx.coroutines.delay
 
 private enum class ActiveSheet { NONE, TIMEFRAME, TOOLS, INDICATORS }
+
+private fun toolIcon(tool: DrawingTool): ImageVector = when (tool) {
+    DrawingTool.NONE -> Icons.Rounded.PanTool
+    DrawingTool.HORIZONTAL_LINE -> Icons.Rounded.HorizontalRule
+    DrawingTool.VERTICAL_LINE -> Icons.Rounded.MoreVert
+    DrawingTool.TREND_LINE -> Icons.Rounded.Timeline
+    DrawingTool.RAY -> Icons.Rounded.TrendingUp
+    DrawingTool.RECTANGLE -> Icons.Rounded.CropSquare
+    DrawingTool.FIB_RETRACEMENT -> Icons.Rounded.StackedLineChart
+    DrawingTool.LONG_POSITION -> Icons.Rounded.ArrowUpward
+    DrawingTool.SHORT_POSITION -> Icons.Rounded.ArrowDownward
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -101,7 +143,6 @@ fun ChartScreen(
     val activeCandle = inspectedCandle ?: displayedCandles.lastOrNull()
     val symbolAlerts = remember(alerts, state.symbol) { alerts.filter { it.symbol == state.symbol } }
 
-    // Symbol Search Dialog
     if (showSymbolDialog) {
         AlertDialog(
             onDismissRequest = { showSymbolDialog = false },
@@ -129,7 +170,6 @@ fun ChartScreen(
         )
     }
 
-    // Bottom Sheets (Timeframe / Trading Tools / Indicators & Chart Type)
     if (activeSheet != ActiveSheet.NONE) {
         ModalBottomSheet(
             onDismissRequest = { activeSheet = ActiveSheet.NONE },
@@ -139,7 +179,7 @@ fun ChartScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp, vertical = 8.dp)
-                    .padding(bottom = 24.dp),
+                    .padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (activeSheet) {
@@ -179,8 +219,9 @@ fun ChartScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             DrawingTool.entries.forEach { tool ->
-                                SheetChip(
-                                    label = "${tool.icon} ${tool.label}",
+                                SheetIconChip(
+                                    icon = toolIcon(tool),
+                                    label = tool.label,
                                     active = activeTool == tool,
                                     onClick = {
                                         activeTool = tool
@@ -191,13 +232,9 @@ fun ChartScreen(
                             }
                         }
                         if (drawings.isNotEmpty()) {
-                            Text(
-                                text = "🗑 Supprimer tous les tracés (${drawings.size})",
-                                color = DegenViewColors.Bearish,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
+                            Row(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(10.dp))
                                     .background(DegenViewColors.SurfaceVariant)
                                     .clickable {
                                         drawings.clear()
@@ -205,7 +242,17 @@ fun ChartScreen(
                                         activeSheet = ActiveSheet.NONE
                                     }
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
-                            )
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(Icons.Rounded.Delete, contentDescription = null, tint = DegenViewColors.Bearish, modifier = Modifier.size(16.dp))
+                                Text(
+                                    text = "Supprimer tous les tracés (${drawings.size})",
+                                    color = DegenViewColors.Bearish,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                     }
 
@@ -260,291 +307,421 @@ fun ChartScreen(
         }
     }
 
-    Column(
+    // Full-screen Chart Container with Floating Header & Floating Tools Bar
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(DegenViewColors.Background)
     ) {
-        // 1. Compact Top Bar: Price + % + LIVE 1s + BUY/SELL + AUTO/LOG/Replay/Reset
-        Row(
+        // 1. Full-screen Chart Canvas
+        CandlestickCanvas(
+            chartKey = "${state.symbol}_${state.timeframe}",
+            candles = displayedCandles,
+            timeframe = state.timeframe,
+            settings = settings,
+            autoScale = autoScale,
+            logScale = logScale,
+            resetSignal = resetSignal,
+            activeTool = activeTool,
+            drawings = drawings,
+            selectedDrawingId = selectedDrawingId,
+            alerts = symbolAlerts,
+            indicators = indicators,
+            computePriceMarks = viewModel::computePriceMarks,
+            onAddDrawing = { drawing ->
+                drawings.add(drawing)
+                if (activeTool != DrawingTool.HORIZONTAL_LINE && activeTool != DrawingTool.VERTICAL_LINE) {
+                    activeTool = DrawingTool.NONE
+                }
+            },
+            onUpdateDrawing = { updated ->
+                val idx = drawings.indexOfFirst { it.id == updated.id }
+                if (idx >= 0) drawings[idx] = updated
+            },
+            onSelectDrawing = { selectedDrawingId = it },
+            onSelectCandle = { inspectedCandle = it },
+            onDisableAutoScale = { autoScale = false },
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        // 2. Floating Top Header (Price + % + OHLC + AUTO + LOG + Reset, NO Replay)
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(DegenViewColors.Surface)
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = DegenViewColors.Surface.copy(alpha = 0.88f),
+                shadowElevation = 6.dp,
             ) {
-                if (activeCandle != null) {
-                    val priceColor = if (activeCandle.isUp) DegenViewColors.Bullish else DegenViewColors.Bearish
-                    val pct = if (activeCandle.open != 0.0) {
-                        ((activeCandle.close - activeCandle.open) / activeCandle.open) * 100.0
-                    } else 0.0
-                    Text(
-                        text = formatHeaderPrice(activeCandle.close),
-                        color = priceColor,
-                        fontSize = 15.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = String.format("%+.2f%%", pct),
-                        color = priceColor,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                }
-                Text(
-                    text = if (settings.autoRefresh1s) "● 1s" else "PAUSE",
-                    color = if (settings.autoRefresh1s) DegenViewColors.Bullish else DegenViewColors.TextSecondary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
+                Column(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(DegenViewColors.SurfaceVariant)
-                        .clickable { onToggleLive1s() }
-                        .padding(horizontal = 5.dp, vertical = 2.dp),
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                ToolChip("AUTO", autoScale) { autoScale = !autoScale }
-                ToolChip("LOG", logScale) { logScale = !logScale }
-                ToolChip("⏪", replayMode) {
-                    replayMode = !replayMode
-                    replayPlaying = false
-                    if (replayMode) replayCount = (state.candles.size / 2).coerceAtLeast(25)
-                }
-                ToolChip("⟲", false) {
-                    autoScale = true
-                    resetSignal++
-                }
-            }
-        }
-
-        // 2. Compact OHLC + Quick BUY/SELL
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(DegenViewColors.Background)
-                .padding(horizontal = 10.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (activeCandle != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OhlcTag("O", activeCandle.open)
-                    OhlcTag("H", activeCandle.high)
-                    OhlcTag("L", activeCandle.low)
-                    OhlcTag("C", activeCandle.close)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "BUY",
-                    color = DegenViewColors.TextPrimary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(DegenViewColors.Bullish)
-                        .clickable { onQuickPaperOrder(true) }
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-                Text(
-                    text = "SELL",
-                    color = DegenViewColors.TextPrimary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(DegenViewColors.Bearish)
-                        .clickable { onQuickPaperOrder(false) }
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
-            }
-        }
-
-        // 3. Bar Replay Controls (when active)
-        if (replayMode) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(DegenViewColors.SurfaceVariant)
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Bar Replay (${displayedCandles.size}/${state.candles.size})",
-                    color = DegenViewColors.Warning,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ToolChip("⏮", false) { replayCount = (replayCount - 10).coerceAtLeast(20) }
-                    ToolChip(if (replayPlaying) "⏸" else "▶", replayPlaying) { replayPlaying = !replayPlaying }
-                    ToolChip("⏭", false) { replayCount = (replayCount + 1).coerceAtMost(state.candles.size) }
-                }
-            }
-        }
-
-        // 4. Full-height Chart Canvas
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-        ) {
-            CandlestickCanvas(
-                chartKey = "${state.symbol}_${state.timeframe}",
-                candles = displayedCandles,
-                timeframe = state.timeframe,
-                settings = settings,
-                autoScale = autoScale,
-                logScale = logScale,
-                resetSignal = resetSignal,
-                activeTool = activeTool,
-                drawings = drawings,
-                selectedDrawingId = selectedDrawingId,
-                alerts = symbolAlerts,
-                indicators = indicators,
-                computePriceMarks = viewModel::computePriceMarks,
-                onAddDrawing = { drawing ->
-                    drawings.add(drawing)
-                    if (activeTool != DrawingTool.HORIZONTAL_LINE) {
-                        activeTool = DrawingTool.NONE
-                    }
-                },
-                onUpdateDrawing = { updated ->
-                    val idx = drawings.indexOfFirst { it.id == updated.id }
-                    if (idx >= 0) drawings[idx] = updated
-                },
-                onSelectDrawing = { selectedDrawingId = it },
-                onSelectCandle = { inspectedCandle = it },
-                onDisableAutoScale = { autoScale = false },
-                modifier = Modifier.fillMaxSize(),
-            )
-
-            if (selectedDrawingId != null) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 8.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(DegenViewColors.Surface.copy(alpha = 0.92f))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text("Glisser pour déplacer", color = DegenViewColors.TextSecondary, fontSize = 11.sp)
-                    Text(
-                        text = "🗑 Supprimer",
-                        color = DegenViewColors.Bearish,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable {
-                            drawings.removeAll { it.id == selectedDrawingId }
-                            selectedDrawingId = null
-                        },
-                    )
-                    Text(
-                        text = "✓ OK",
-                        color = DegenViewColors.Bullish,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { selectedDrawingId = null },
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (activeCandle != null) {
+                                val priceColor = if (activeCandle.isUp) DegenViewColors.Bullish else DegenViewColors.Bearish
+                                val pct = if (activeCandle.open != 0.0) {
+                                    ((activeCandle.close - activeCandle.open) / activeCandle.open) * 100.0
+                                } else 0.0
+                                Text(
+                                    text = formatHeaderPrice(activeCandle.close),
+                                    color = priceColor,
+                                    fontSize = 15.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = String.format("%+.2f%%", pct),
+                                    color = priceColor,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(DegenViewColors.SurfaceVariant)
+                                    .clickable { onToggleLive1s() }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (settings.autoRefresh1s) DegenViewColors.Bullish else DegenViewColors.TextSecondary)
+                                )
+                                Text(
+                                    text = if (settings.autoRefresh1s) "1s" else "PAUSE",
+                                    color = DegenViewColors.TextPrimary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            FloatingChip("AUTO", autoScale) { autoScale = !autoScale }
+                            FloatingChip("LOG", logScale) { logScale = !logScale }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(DegenViewColors.SurfaceVariant)
+                                    .clickable {
+                                        autoScale = true
+                                        resetSignal++
+                                    }
+                                    .padding(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Réinitialiser",
+                                    tint = DegenViewColors.TextPrimary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (activeCandle != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OhlcTag("O", activeCandle.open)
+                                OhlcTag("H", activeCandle.high)
+                                OhlcTag("L", activeCandle.low)
+                                OhlcTag("C", activeCandle.close)
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "BUY",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(DegenViewColors.Bullish)
+                                    .clickable { onQuickPaperOrder(true) }
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                            Text(
+                                text = "SELL",
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(DegenViewColors.Bearish)
+                                    .clickable { onQuickPaperOrder(false) }
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
                 }
             }
 
-            if (state.isLoading && displayedCandles.isEmpty()) {
-                CircularProgressIndicator(
-                    color = DegenViewColors.Accent,
-                    modifier = Modifier.align(Alignment.Center),
-                )
+            // Floating Selected Drawing Actions
+            if (selectedDrawingId != null) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = DegenViewColors.Surface.copy(alpha = 0.94f),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Glisser pour déplacer", color = DegenViewColors.TextSecondary, fontSize = 11.sp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.clickable {
+                                drawings.removeAll { it.id == selectedDrawingId }
+                                selectedDrawingId = null
+                            },
+                        ) {
+                            Icon(Icons.Rounded.Delete, contentDescription = null, tint = DegenViewColors.Bearish, modifier = Modifier.size(15.dp))
+                            Text("Supprimer", color = DegenViewColors.Bearish, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.clickable { selectedDrawingId = null },
+                        ) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, tint = DegenViewColors.Bullish, modifier = Modifier.size(15.dp))
+                            Text("OK", color = DegenViewColors.Bullish, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
             }
+        }
 
-            state.error?.let { errorMsg ->
+        // Loading & Error Overlays
+        if (state.isLoading && displayedCandles.isEmpty()) {
+            CircularProgressIndicator(
+                color = DegenViewColors.Accent,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+
+        state.error?.let { errorMsg ->
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = DegenViewColors.Surface.copy(alpha = 0.92f),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(16.dp),
+            ) {
                 Text(
                     text = errorMsg,
                     color = DegenViewColors.Bearish,
                     fontSize = 12.sp,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(16.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(DegenViewColors.Surface)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
         }
 
-        Spacer(Modifier.fillMaxWidth().height(1.dp).background(DegenViewColors.Border))
-
-        // 5. TradingView-style Bottom Control Bar:
-        //    Bottom-left: Pair + Timeframe | Bottom-right: Drawing Tools Sheet + Indicators Sheet
-        Row(
+        // 3. Floating Bottom Tools Bar (sits right ABOVE the Material 3 Expressive Nav Bar)
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(DegenViewColors.Surface)
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, bottom = 84.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = state.symbol,
-                    color = DegenViewColors.TextPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(DegenViewColors.SurfaceVariant)
-                        .clickable {
-                            customSymbolInput = state.symbol
-                            showSymbolDialog = true
+            // Floating Bar Replay Controller (when Replay is active)
+            if (replayMode) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = DegenViewColors.Surface.copy(alpha = 0.94f),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(Icons.Rounded.FastRewind, contentDescription = null, tint = DegenViewColors.Warning, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = "Replay ${displayedCandles.size}/${state.candles.size}",
+                                color = DegenViewColors.Warning,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-                Text(
-                    text = "${state.timeframe.label} ▾",
-                    color = DegenViewColors.TextPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(DegenViewColors.SurfaceVariant)
-                        .clickable { activeSheet = ActiveSheet.TIMEFRAME }
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            IconPillButton(Icons.Rounded.SkipPrevious, false) {
+                                replayCount = (replayCount - 10).coerceAtLeast(20)
+                            }
+                            IconPillButton(if (replayPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, replayPlaying) {
+                                replayPlaying = !replayPlaying
+                            }
+                            IconPillButton(Icons.Rounded.SkipNext, false) {
+                                replayCount = (replayCount + 1).coerceAtMost(state.candles.size)
+                            }
+                        }
+                    }
+                }
             }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            // Main Floating Chart Tools Bar
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = DegenViewColors.Surface.copy(alpha = 0.92f),
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                ToolChip(
-                    label = if (activeTool == DrawingTool.NONE) "✎ Outils" else "${activeTool.icon} ${activeTool.label}",
-                    active = activeTool != DrawingTool.NONE,
-                    onClick = { activeSheet = ActiveSheet.TOOLS },
-                )
-                ToolChip(
-                    label = "fx",
-                    active = indicators.showEma20 || indicators.showEma50 || indicators.showBollinger || indicators.showRsi14,
-                    onClick = { activeSheet = ActiveSheet.INDICATORS },
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Bottom-Left: Pair + Timeframe
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = state.symbol,
+                            color = DegenViewColors.TextPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(DegenViewColors.SurfaceVariant)
+                                .clickable {
+                                    customSymbolInput = state.symbol
+                                    showSymbolDialog = true
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(DegenViewColors.SurfaceVariant)
+                                .clickable { activeSheet = ActiveSheet.TIMEFRAME }
+                                .padding(start = 9.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
+                        ) {
+                            Text(
+                                text = state.timeframe.label,
+                                color = DegenViewColors.TextPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = "Timeframe",
+                                tint = DegenViewColors.TextSecondary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+
+                    // Bottom-Right: Drawing Tools + Indicators + Replay
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconPillButton(
+                            icon = if (activeTool == DrawingTool.NONE) Icons.Rounded.Edit else toolIcon(activeTool),
+                            active = activeTool != DrawingTool.NONE,
+                            onClick = { activeSheet = ActiveSheet.TOOLS },
+                        )
+                        IconPillButton(
+                            icon = Icons.Rounded.ShowChart,
+                            active = indicators.showEma20 || indicators.showEma50 || indicators.showBollinger || indicators.showRsi14,
+                            onClick = { activeSheet = ActiveSheet.INDICATORS },
+                        )
+                        IconPillButton(
+                            icon = Icons.Rounded.History,
+                            active = replayMode,
+                            onClick = {
+                                replayMode = !replayMode
+                                replayPlaying = false
+                                if (replayMode) replayCount = (state.candles.size / 2).coerceAtLeast(25)
+                            },
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun IconPillButton(
+    icon: ImageVector,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (active) DegenViewColors.Accent else DegenViewColors.SurfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (active) Color.White else DegenViewColors.TextPrimary,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+private fun FloatingChip(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Text(
+        text = label,
+        color = if (active) Color.White else DegenViewColors.TextSecondary,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (active) DegenViewColors.Accent else DegenViewColors.SurfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+    )
 }
 
 @Composable
@@ -555,11 +732,11 @@ private fun SheetChip(
 ) {
     Text(
         text = label,
-        color = if (active) DegenViewColors.TextPrimary else DegenViewColors.TextSecondary,
+        color = if (active) Color.White else DegenViewColors.TextSecondary,
         fontSize = 13.sp,
         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(if (active) DegenViewColors.Accent else DegenViewColors.SurfaceVariant)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -567,22 +744,34 @@ private fun SheetChip(
 }
 
 @Composable
-private fun ToolChip(
+private fun SheetIconChip(
+    icon: ImageVector,
     label: String,
     active: Boolean,
     onClick: () -> Unit,
 ) {
-    Text(
-        text = label,
-        color = if (active) DegenViewColors.TextPrimary else DegenViewColors.TextSecondary,
-        fontSize = 11.sp,
-        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(if (active) DegenViewColors.Accent else DegenViewColors.SurfaceVariant)
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
-    )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (active) Color.White else DegenViewColors.TextPrimary,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = label,
+            color = if (active) Color.White else DegenViewColors.TextPrimary,
+            fontSize = 12.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+        )
+    }
 }
 
 @Composable

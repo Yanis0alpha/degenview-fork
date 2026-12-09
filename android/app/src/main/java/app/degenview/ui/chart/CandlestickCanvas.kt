@@ -86,7 +86,8 @@ fun CandlestickCanvas(
 
     var manualTop by remember(chartKey) { mutableDoubleStateOf(Double.NaN) }
     var manualBottom by remember(chartKey) { mutableDoubleStateOf(Double.NaN) }
-    var pendingTrendStart by remember(chartKey, activeTool) { mutableStateOf<Pair<Int, Double>?>(null) }
+    // Pending first tap for 2-point tools (TrendLine, Ray, Rectangle, Fibonacci)
+    var pendingAnchor by remember(chartKey, activeTool) { mutableStateOf<Pair<Int, Double>?>(null) }
 
     var activeDragHandle by remember { mutableStateOf<DragHandle?>(null) }
 
@@ -227,6 +228,13 @@ fun CandlestickCanvas(
                                             break
                                         }
                                     }
+                                    is ChartDrawing.VerticalLine -> {
+                                        if (abs(indexToX(d.barIndex) - offset.x) < 34f) {
+                                            hitId = d.id
+                                            hitHandle = DragHandle.BODY
+                                            break
+                                        }
+                                    }
                                     is ChartDrawing.TrendLine -> {
                                         val x1 = indexToX(d.startIndex)
                                         val y1 = priceToY(d.startPrice)
@@ -241,6 +249,22 @@ fun CandlestickCanvas(
                                             }
                                         }
                                         if (hitId != null) break
+                                    }
+                                    is ChartDrawing.RectangleZone -> {
+                                        val x1 = indexToX(d.startIndex)
+                                        val y1 = priceToY(d.startPrice)
+                                        val x2 = indexToX(d.endIndex)
+                                        val y2 = priceToY(d.endPrice)
+                                        if (offset.x in min(x1, x2)..max(x1, x2) && offset.y in min(y1, y2)..max(y1, y2)) {
+                                            hitId = d.id; hitHandle = DragHandle.BODY; break
+                                        }
+                                    }
+                                    is ChartDrawing.FibRetracement -> {
+                                        val y1 = priceToY(d.startPrice)
+                                        val y2 = priceToY(d.endPrice)
+                                        if (offset.y in (min(y1, y2) - 20f)..(max(y1, y2) + 20f)) {
+                                            hitId = d.id; hitHandle = DragHandle.BODY; break
+                                        }
                                     }
                                     is ChartDrawing.PositionBox -> {
                                         val xStart = indexToX(d.startIndex)
@@ -289,20 +313,59 @@ fun CandlestickCanvas(
                                 onSelectDrawing(line.id)
                                 activeDragHandle = DragHandle.BODY
                             }
-                            DrawingTool.TREND_LINE -> {
-                                val start = pendingTrendStart
+                            DrawingTool.VERTICAL_LINE -> {
+                                val line = ChartDrawing.VerticalLine(barIndex = barIdx)
+                                onAddDrawing(line)
+                                onSelectDrawing(line.id)
+                                activeDragHandle = DragHandle.BODY
+                            }
+                            DrawingTool.TREND_LINE, DrawingTool.RAY -> {
+                                val start = pendingAnchor
                                 if (start == null) {
-                                    pendingTrendStart = barIdx to tappedPrice
+                                    pendingAnchor = barIdx to tappedPrice
                                 } else {
                                     val line = ChartDrawing.TrendLine(
                                         startIndex = start.first,
                                         startPrice = start.second,
                                         endIndex = barIdx,
                                         endPrice = tappedPrice,
+                                        isRay = activeTool == DrawingTool.RAY,
                                     )
                                     onAddDrawing(line)
                                     onSelectDrawing(line.id)
-                                    pendingTrendStart = null
+                                    pendingAnchor = null
+                                }
+                            }
+                            DrawingTool.RECTANGLE -> {
+                                val start = pendingAnchor
+                                if (start == null) {
+                                    pendingAnchor = barIdx to tappedPrice
+                                } else {
+                                    val rect = ChartDrawing.RectangleZone(
+                                        startIndex = start.first,
+                                        startPrice = start.second,
+                                        endIndex = barIdx,
+                                        endPrice = tappedPrice,
+                                    )
+                                    onAddDrawing(rect)
+                                    onSelectDrawing(rect.id)
+                                    pendingAnchor = null
+                                }
+                            }
+                            DrawingTool.FIB_RETRACEMENT -> {
+                                val start = pendingAnchor
+                                if (start == null) {
+                                    pendingAnchor = barIdx to tappedPrice
+                                } else {
+                                    val fib = ChartDrawing.FibRetracement(
+                                        startIndex = start.first,
+                                        startPrice = start.second,
+                                        endIndex = barIdx,
+                                        endPrice = tappedPrice,
+                                    )
+                                    onAddDrawing(fib)
+                                    onSelectDrawing(fib.id)
+                                    pendingAnchor = null
                                 }
                             }
                             DrawingTool.LONG_POSITION -> {
@@ -378,6 +441,9 @@ fun CandlestickCanvas(
 
                             val updated = when (drawing) {
                                 is ChartDrawing.HorizontalLine -> drawing.copy(price = drawing.price + dPrice)
+                                is ChartDrawing.VerticalLine -> drawing.copy(
+                                    barIndex = (drawing.barIndex + dBars).coerceIn(0, curCandles.lastIndex)
+                                )
                                 is ChartDrawing.TrendLine -> when (activeDragHandle) {
                                     DragHandle.START -> drawing.copy(
                                         startIndex = (drawing.startIndex + dBars).coerceIn(0, curCandles.lastIndex),
@@ -394,6 +460,18 @@ fun CandlestickCanvas(
                                         endPrice = drawing.endPrice + dPrice,
                                     )
                                 }
+                                is ChartDrawing.RectangleZone -> drawing.copy(
+                                    startIndex = (drawing.startIndex + dBars).coerceIn(0, curCandles.lastIndex),
+                                    endIndex = (drawing.endIndex + dBars).coerceIn(0, curCandles.lastIndex),
+                                    startPrice = drawing.startPrice + dPrice,
+                                    endPrice = drawing.endPrice + dPrice,
+                                )
+                                is ChartDrawing.FibRetracement -> drawing.copy(
+                                    startIndex = (drawing.startIndex + dBars).coerceIn(0, curCandles.lastIndex),
+                                    endIndex = (drawing.endIndex + dBars).coerceIn(0, curCandles.lastIndex),
+                                    startPrice = drawing.startPrice + dPrice,
+                                    endPrice = drawing.endPrice + dPrice,
+                                )
                                 is ChartDrawing.PositionBox -> when (activeDragHandle) {
                                     DragHandle.TP -> drawing.copy(takeProfit = drawing.takeProfit + dPrice)
                                     DragHandle.SL -> drawing.copy(stopLoss = drawing.stopLoss + dPrice)
@@ -626,7 +704,7 @@ fun CandlestickCanvas(
                     pathEffect = dashEffect,
                 )
                 drawIntoCanvas { canvas ->
-                    canvas.nativeCanvas.drawText("🔔 ${formatPrice(alert.targetPrice)}", 8f, y - 6f, badgePaint)
+                    canvas.nativeCanvas.drawText("ALERT ${formatPrice(alert.targetPrice)}", 8f, y - 6f, badgePaint)
                 }
             }
         }
@@ -649,15 +727,72 @@ fun CandlestickCanvas(
                         }
                     }
                 }
+                is ChartDrawing.VerticalLine -> {
+                    val x = indexToX(drawing.barIndex)
+                    if (x in 0f..chartWidth) {
+                        val lineColor = if (isSelected) Color(0xFFFFCA28) else palette.accent
+                        drawLine(lineColor, Offset(x, 0f), Offset(x, plotHeight), if (isSelected) 3.5f else 2.2f)
+                        if (isSelected) {
+                            drawCircle(lineColor, radius = 9f, center = Offset(x, priceHeight * 0.5f))
+                        }
+                    }
+                }
                 is ChartDrawing.TrendLine -> {
                     val x1 = indexToX(drawing.startIndex)
                     val y1 = priceToY(drawing.startPrice)
                     val x2 = indexToX(drawing.endIndex)
                     val y2 = priceToY(drawing.endPrice)
                     val color = if (isSelected) Color.White else Color(0xFFFFCA28)
-                    drawLine(color, Offset(x1, y1), Offset(x2, y2), if (isSelected) 4f else 3f)
+                    if (drawing.isRay && x2 != x1) {
+                        val slope = (y2 - y1) / (x2 - x1)
+                        val farX = if (x2 > x1) chartWidth else 0f
+                        val farY = y1 + slope * (farX - x1)
+                        drawLine(color, Offset(x1, y1), Offset(farX, farY), if (isSelected) 4f else 3f)
+                    } else {
+                        drawLine(color, Offset(x1, y1), Offset(x2, y2), if (isSelected) 4f else 3f)
+                    }
                     drawCircle(color, radius = if (isSelected) 11f else 6f, center = Offset(x1, y1))
                     drawCircle(color, radius = if (isSelected) 11f else 6f, center = Offset(x2, y2))
+                }
+                is ChartDrawing.RectangleZone -> {
+                    val x1 = indexToX(drawing.startIndex)
+                    val y1 = priceToY(drawing.startPrice)
+                    val x2 = indexToX(drawing.endIndex)
+                    val y2 = priceToY(drawing.endPrice)
+                    val rectColor = if (isSelected) Color(0xFFFFCA28) else palette.accent
+                    drawRect(
+                        color = rectColor.copy(alpha = 0.20f),
+                        topLeft = Offset(min(x1, x2), min(y1, y2)),
+                        size = Size(abs(x2 - x1).coerceAtLeast(8f), abs(y2 - y1).coerceAtLeast(8f)),
+                    )
+                    drawRect(
+                        color = rectColor,
+                        topLeft = Offset(min(x1, x2), min(y1, y2)),
+                        size = Size(abs(x2 - x1).coerceAtLeast(8f), abs(y2 - y1).coerceAtLeast(8f)),
+                        style = Stroke(width = if (isSelected) 3f else 2f),
+                    )
+                }
+                is ChartDrawing.FibRetracement -> {
+                    val xLeft = min(indexToX(drawing.startIndex), indexToX(drawing.endIndex)).coerceAtLeast(0f)
+                    val xRight = max(indexToX(drawing.startIndex), indexToX(drawing.endIndex)).coerceAtMost(chartWidth)
+                    val levels = listOf(0.0, 0.236, 0.382, 0.5, 0.618, 0.786, 1.0)
+                    val diff = drawing.endPrice - drawing.startPrice
+                    for (lvl in levels) {
+                        val p = drawing.endPrice - diff * lvl
+                        val y = priceToY(p)
+                        if (y in 0f..priceHeight) {
+                            val c = if (lvl == 0.5 || lvl == 0.618) Color(0xFFFFCA28) else palette.accent.copy(alpha = 0.8f)
+                            drawLine(c, Offset(xLeft, y), Offset(xRight.coerceAtLeast(xLeft + 120f), y), 1.8f)
+                            drawIntoCanvas { canvas ->
+                                canvas.nativeCanvas.drawText(
+                                    "${String.format("%.3f", lvl)} (${formatPrice(p)})",
+                                    xLeft + 6f,
+                                    y - 4f,
+                                    badgePaint,
+                                )
+                            }
+                        }
+                    }
                 }
                 is ChartDrawing.PositionBox -> {
                     val xStart = indexToX(drawing.startIndex)
@@ -692,7 +827,7 @@ fun CandlestickCanvas(
             }
         }
 
-        pendingTrendStart?.let { (idx, price) ->
+        pendingAnchor?.let { (idx, price) ->
             drawCircle(Color(0xFFFFCA28), radius = 9f, center = Offset(indexToX(idx), priceToY(price)))
         }
 

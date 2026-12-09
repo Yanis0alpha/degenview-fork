@@ -156,8 +156,10 @@ fun AlertsScreen(
                                 onCheckedChange = { onToggleAlert(alert.id) },
                             )
                             Text(
-                                text = "🗑",
-                                fontSize = 16.sp,
+                                text = "Suppr.",
+                                color = DegenViewColors.Bearish,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier
                                     .clickable { onDeleteAlert(alert.id) }
                                     .padding(4.dp),

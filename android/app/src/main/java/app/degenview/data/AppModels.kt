@@ -2,12 +2,12 @@ package app.degenview.data
 
 import java.util.UUID
 
-enum class AppTab(val label: String, val icon: String) {
-    WATCHLIST("Marchés", "★"),
-    CHART("Graphique", "📊"),
-    PORTFOLIO("Portfolio", "💼"),
-    PINE("Pine", "🌲"),
-    MORE("Plus", "⚙"),
+enum class AppTab(val label: String) {
+    WATCHLIST("Marchés"),
+    CHART("Graphique"),
+    PORTFOLIO("Portfolio"),
+    PINE("Pine"),
+    MORE("Plus"),
 }
 
 enum class ChartType(val label: String) {

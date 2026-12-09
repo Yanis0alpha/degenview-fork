@@ -1,5 +1,6 @@
 package app.degenview.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,11 +9,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CandlestickChart
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,8 +34,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +58,14 @@ import app.degenview.ui.screens.SettingsScreen
 import app.degenview.ui.screens.WatchlistScreen
 import app.degenview.ui.theme.DegenViewColors
 import app.degenview.ui.theme.DegenViewTheme
+
+private fun tabIcon(tab: AppTab): ImageVector = when (tab) {
+    AppTab.WATCHLIST -> Icons.Rounded.Star
+    AppTab.CHART -> Icons.Rounded.CandlestickChart
+    AppTab.PORTFOLIO -> Icons.Rounded.AccountBalanceWallet
+    AppTab.PINE -> Icons.Rounded.Code
+    AppTab.MORE -> Icons.Rounded.Tune
+}
 
 @Composable
 fun DegenViewApp(
@@ -86,28 +108,32 @@ fun DegenViewApp(
     }
 
     DegenViewTheme(darkTheme = settings.darkTheme) {
-        Scaffold(
-            containerColor = DegenViewColors.Background,
-            bottomBar = {
-                NavigationBar(containerColor = DegenViewColors.Surface) {
-                    AppTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = currentTab == tab,
-                            onClick = { currentTab = tab },
-                            icon = { Text(tab.icon, fontSize = 17.sp) },
-                            label = { Text(tab.label, fontSize = 10.sp) },
-                        )
-                    }
-                }
-            }
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                when (currentTab) {
-                    AppTab.WATCHLIST -> WatchlistScreen(
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(DegenViewColors.Background)
+        ) {
+            // Main Content (Chart is edge-to-edge full screen; other tabs have top/bottom safe padding)
+            when (currentTab) {
+                AppTab.CHART -> ChartScreen(
+                    viewModel = chartViewModel,
+                    settings = settings,
+                    alerts = alerts,
+                    indicators = indicators,
+                    onUpdateIndicators = { indicators = it },
+                    onChangeChartType = { type -> settings = settings.copy(chartType = type) },
+                    onToggleLive1s = { settings = settings.copy(autoRefresh1s = !settings.autoRefresh1s) },
+                    onQuickPaperOrder = { isLong -> openPaperOrder(isLong, 1000.0) },
+                )
+
+                AppTab.WATCHLIST -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(bottom = 80.dp)
+                ) {
+                    WatchlistScreen(
                         watchlist = watchlist,
                         currentSymbol = chartState.symbol,
                         onSelectSymbol = { symbol ->
@@ -121,19 +147,16 @@ fun DegenViewApp(
                             if (watchlist.size > 1) watchlist.remove(symbol)
                         },
                     )
+                }
 
-                    AppTab.CHART -> ChartScreen(
-                        viewModel = chartViewModel,
-                        settings = settings,
-                        alerts = alerts,
-                        indicators = indicators,
-                        onUpdateIndicators = { indicators = it },
-                        onChangeChartType = { type -> settings = settings.copy(chartType = type) },
-                        onToggleLive1s = { settings = settings.copy(autoRefresh1s = !settings.autoRefresh1s) },
-                        onQuickPaperOrder = { isLong -> openPaperOrder(isLong, 1000.0) },
-                    )
-
-                    AppTab.PORTFOLIO -> PortfolioScreen(
+                AppTab.PORTFOLIO -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(bottom = 80.dp)
+                ) {
+                    PortfolioScreen(
                         balanceUsd = balanceUsd,
                         currentSymbol = chartState.symbol,
                         currentPrice = currentPrice,
@@ -158,8 +181,16 @@ fun DegenViewApp(
                             )
                         },
                     )
+                }
 
-                    AppTab.PINE -> PineStudioScreen(
+                AppTab.PINE -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(bottom = 80.dp)
+                ) {
+                    PineStudioScreen(
                         onApplyPreset = { name ->
                             indicators = when {
                                 name.contains("EMA", ignoreCase = true) -> indicators.copy(showEma20 = true, showEma50 = true)
@@ -170,52 +201,146 @@ fun DegenViewApp(
                             currentTab = AppTab.CHART
                         }
                     )
+                }
 
-                    AppTab.MORE -> Column(modifier = Modifier.fillMaxSize()) {
+                AppTab.MORE -> Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(bottom = 80.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(DegenViewColors.Surface)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        MoreSubTabChip(
+                            icon = Icons.Rounded.Notifications,
+                            label = "Alertes",
+                            active = moreSubTab == "ALERTS",
+                            onClick = { moreSubTab = "ALERTS" },
+                        )
+                        MoreSubTabChip(
+                            icon = Icons.Rounded.Settings,
+                            label = "Paramètres",
+                            active = moreSubTab == "SETTINGS",
+                            onClick = { moreSubTab = "SETTINGS" },
+                        )
+                    }
+                    if (moreSubTab == "ALERTS") {
+                        AlertsScreen(
+                            currentSymbol = chartState.symbol,
+                            currentPrice = currentPrice,
+                            alerts = alerts,
+                            onAddAlert = { alerts.add(0, it) },
+                            onToggleAlert = { id ->
+                                val idx = alerts.indexOfFirst { it.id == id }
+                                if (idx >= 0) alerts[idx] = alerts[idx].copy(enabled = !alerts[idx].enabled)
+                            },
+                            onDeleteAlert = { id -> alerts.removeAll { it.id == id } },
+                        )
+                    } else {
+                        SettingsScreen(
+                            settings = settings,
+                            usingRustNativeLib = chartState.usingRustNativeLib,
+                            onUpdateSettings = { settings = it },
+                        )
+                    }
+                }
+            }
+
+            // Material 3 Expressive Floating Pill Navigation Bar
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = DegenViewColors.Surface.copy(alpha = 0.94f),
+                shadowElevation = 10.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppTab.entries.forEach { tab ->
+                        val selected = currentTab == tab
+                        val bgColor by animateColorAsState(
+                            targetValue = if (selected) DegenViewColors.Accent else Color.Transparent,
+                            label = "navPill",
+                        )
+                        val contentColor by animateColorAsState(
+                            targetValue = if (selected) Color.White else DegenViewColors.TextSecondary,
+                            label = "navContent",
+                        )
                         Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .background(DegenViewColors.Surface)
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(bgColor)
+                                .clickable { currentTab = tab }
+                                .padding(
+                                    horizontal = if (selected) 14.dp else 10.dp,
+                                    vertical = 10.dp,
+                                ),
                         ) {
-                            listOf("ALERTS" to "🔔 Alertes", "SETTINGS" to "⚙ Paramètres").forEach { (key, label) ->
-                                val active = moreSubTab == key
+                            Icon(
+                                imageVector = tabIcon(tab),
+                                contentDescription = tab.label,
+                                tint = contentColor,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            if (selected) {
                                 Text(
-                                    text = label,
-                                    color = if (active) DegenViewColors.TextPrimary else DegenViewColors.TextSecondary,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (active) DegenViewColors.Accent else DegenViewColors.SurfaceVariant)
-                                        .clickable { moreSubTab = key }
-                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    text = tab.label,
+                                    color = contentColor,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
-                        }
-                        if (moreSubTab == "ALERTS") {
-                            AlertsScreen(
-                                currentSymbol = chartState.symbol,
-                                currentPrice = currentPrice,
-                                alerts = alerts,
-                                onAddAlert = { alerts.add(0, it) },
-                                onToggleAlert = { id ->
-                                    val idx = alerts.indexOfFirst { it.id == id }
-                                    if (idx >= 0) alerts[idx] = alerts[idx].copy(enabled = !alerts[idx].enabled)
-                                },
-                                onDeleteAlert = { id -> alerts.removeAll { it.id == id } },
-                            )
-                        } else {
-                            SettingsScreen(
-                                settings = settings,
-                                usingRustNativeLib = chartState.usingRustNativeLib,
-                                onUpdateSettings = { settings = it },
-                            )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MoreSubTabChip(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (active) DegenViewColors.Accent else DegenViewColors.SurfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (active) Color.White else DegenViewColors.TextSecondary,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = label,
+            color = if (active) Color.White else DegenViewColors.TextSecondary,
+            fontSize = 13.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+        )
     }
 }

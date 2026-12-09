@@ -3,12 +3,16 @@ package app.degenview.data
 import java.util.UUID
 import kotlin.math.sqrt
 
-enum class DrawingTool(val label: String, val icon: String) {
-    NONE("Nav", "✋"),
-    HORIZONTAL_LINE("Ligne H", "─"),
-    TREND_LINE("Tendance", "╱"),
-    LONG_POSITION("Long", "▲"),
-    SHORT_POSITION("Short", "▼"),
+enum class DrawingTool(val label: String) {
+    NONE("Navigation"),
+    HORIZONTAL_LINE("Ligne H"),
+    VERTICAL_LINE("Ligne V"),
+    TREND_LINE("Tendance"),
+    RAY("Rayon"),
+    RECTANGLE("Rectangle"),
+    FIB_RETRACEMENT("Fibonacci"),
+    LONG_POSITION("Long R:R"),
+    SHORT_POSITION("Short R:R"),
 }
 
 sealed class ChartDrawing {
@@ -19,7 +23,29 @@ sealed class ChartDrawing {
         val price: Double,
     ) : ChartDrawing()
 
+    data class VerticalLine(
+        override val id: String = UUID.randomUUID().toString(),
+        val barIndex: Int,
+    ) : ChartDrawing()
+
     data class TrendLine(
+        override val id: String = UUID.randomUUID().toString(),
+        val startIndex: Int,
+        val startPrice: Double,
+        val endIndex: Int,
+        val endPrice: Double,
+        val isRay: Boolean = false,
+    ) : ChartDrawing()
+
+    data class RectangleZone(
+        override val id: String = UUID.randomUUID().toString(),
+        val startIndex: Int,
+        val startPrice: Double,
+        val endIndex: Int,
+        val endPrice: Double,
+    ) : ChartDrawing()
+
+    data class FibRetracement(
         override val id: String = UUID.randomUUID().toString(),
         val startIndex: Int,
         val startPrice: Double,
