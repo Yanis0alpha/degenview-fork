@@ -555,13 +555,14 @@ fun ChartScreen(
             }
         }
 
-        // 3. Floating Bottom Tools Bar (clearly separated above the Material 3 Expressive Nav Bar)
+        // 3. Unified Vertical Connected Dock: Tools Bar + exact 4.dp gap + Navigation Bar
         if (!uiHidden) Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(start = 14.dp, end = 14.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // Floating Bar Replay Controller (when Replay is active)
             if (replayMode) {
