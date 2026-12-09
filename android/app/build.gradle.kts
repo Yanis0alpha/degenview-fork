@@ -56,7 +56,6 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.kotlinx.coroutines.android)
-    implementation("com.github.Dimezis:BlurView:version-2.0.5")
 
     // Required by UniFFI-generated Kotlin bindings to load libdegenview_android_ffi.so
     implementation("${libs.jna.get()}@aar")
