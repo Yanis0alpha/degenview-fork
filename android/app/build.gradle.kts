@@ -56,6 +56,7 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.kotlinx.coroutines.android)
+    implementation("io.github.hokofly:hoko-blur:1.5.5")
 
     // Required by UniFFI-generated Kotlin bindings to load libdegenview_android_ffi.so
     implementation("${libs.jna.get()}@aar")
