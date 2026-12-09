@@ -25,6 +25,12 @@ data class PriceAlert(
     val enabled: Boolean = true,
 )
 
+data class WatchlistGroup(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val symbols: List<String>,
+)
+
 data class PaperPosition(
     val id: String = UUID.randomUUID().toString(),
     val symbol: String,

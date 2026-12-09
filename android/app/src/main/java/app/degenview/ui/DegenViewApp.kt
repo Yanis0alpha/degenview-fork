@@ -51,6 +51,7 @@ import app.degenview.data.ClosedTrade
 import app.degenview.data.IndicatorSettings
 import app.degenview.data.PaperPosition
 import app.degenview.data.PriceAlert
+import app.degenview.data.WatchlistGroup
 import app.degenview.ui.chart.ChartScreen
 import app.degenview.ui.chart.ChartViewModel
 import app.degenview.ui.screens.AlertsScreen
@@ -79,12 +80,19 @@ fun DegenViewApp(
     var settings by remember { mutableStateOf(AppSettings()) }
     var indicators by remember { mutableStateOf(IndicatorSettings()) }
 
-    val watchlist = remember {
+    val watchlists = remember {
         mutableStateListOf(
-            "BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT",
-            "XRPUSDT", "DOGEUSDT", "AVAXUSDT", "LINKUSDT", "PEPEUSDT",
+            WatchlistGroup(
+                name = "Crypto",
+                symbols = listOf("BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT"),
+            ),
+            WatchlistGroup(
+                name = "Altcoins",
+                symbols = listOf("DOGEUSDT", "AVAXUSDT", "LINKUSDT", "PEPEUSDT"),
+            ),
         )
     }
+    var selectedWatchlistId by remember { mutableStateOf(watchlists.first().id) }
     val alerts = remember { mutableStateListOf<PriceAlert>() }
     var balanceUsd by remember { mutableDoubleStateOf(10_000.0) }
     val openPositions = remember { mutableStateListOf<PaperPosition>() }
@@ -149,17 +157,34 @@ fun DegenViewApp(
                         .padding(bottom = 80.dp)
                 ) {
                     WatchlistScreen(
-                        watchlist = watchlist,
+                        watchlists = watchlists,
+                        selectedListId = selectedWatchlistId,
                         currentSymbol = chartState.symbol,
+                        onSelectList = { selectedWatchlistId = it },
+                        onCreateList = { name ->
+                            val created = WatchlistGroup(name = name, symbols = listOf("BTCUSDT"))
+                            watchlists.add(created)
+                            selectedWatchlistId = created.id
+                        },
                         onSelectSymbol = { symbol ->
                             chartViewModel.selectSymbol(symbol)
                             currentTab = AppTab.CHART
                         },
                         onAddSymbol = { symbol ->
-                            if (symbol !in watchlist) watchlist.add(0, symbol)
+                            val idx = watchlists.indexOfFirst { it.id == selectedWatchlistId }
+                            if (idx >= 0 && symbol !in watchlists[idx].symbols) {
+                                watchlists[idx] = watchlists[idx].copy(
+                                    symbols = listOf(symbol) + watchlists[idx].symbols
+                                )
+                            }
                         },
                         onRemoveSymbol = { symbol ->
-                            if (watchlist.size > 1) watchlist.remove(symbol)
+                            val idx = watchlists.indexOfFirst { it.id == selectedWatchlistId }
+                            if (idx >= 0) {
+                                watchlists[idx] = watchlists[idx].copy(
+                                    symbols = watchlists[idx].symbols.filterNot { it == symbol }
+                                )
+                            }
                         },
                     )
                 }
