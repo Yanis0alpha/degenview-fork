@@ -2,6 +2,7 @@ package app.degenview.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +34,7 @@ import app.degenview.data.AppSettings
 import app.degenview.data.ChartType
 import app.degenview.ui.components.ButtonGroupItem
 import app.degenview.ui.components.M3ConnectedButtonGroupRow
+import app.degenview.ui.components.M3ExpressiveBackdrop
 import app.degenview.ui.theme.DegenViewColors
 import app.degenview.ui.theme.LocalUiOpacity
 import kotlin.math.roundToInt
@@ -45,13 +47,19 @@ fun SettingsScreen(
 ) {
     val cardBg = DegenViewColors.Surface.copy(alpha = LocalUiOpacity.current)
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(DegenViewColors.Background)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
+        M3ExpressiveBackdrop()
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
         Text(
             text = "Paramètres",
             color = DegenViewColors.TextPrimary,
@@ -191,6 +199,7 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(24.dp))
+    }
     }
 }
 

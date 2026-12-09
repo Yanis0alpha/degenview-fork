@@ -104,6 +104,8 @@ fun WatchlistScreen(
             .fillMaxSize()
             .background(DegenViewColors.Background)
     ) {
+        M3ExpressiveBackdrop()
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
