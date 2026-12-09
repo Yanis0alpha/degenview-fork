@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -857,13 +858,38 @@ fun CandlestickCanvas(
             }
         }
 
-        // 7. Last price line
+        // 7. Last price line + Rounded Price & Candle Countdown Pill on Right Axis
         if (settings.showLastPriceLine) {
             val lastCandle = slice.last()
             val lastY = priceToY(lastCandle.close)
             val lastColor = if (lastCandle.isUp) palette.bullish else palette.bearish
             if (lastY in 0f..priceHeight) {
-                drawLine(lastColor.copy(alpha = 0.75f), Offset(0f, lastY), Offset(chartWidth, lastY), 1.5f, pathEffect = dashEffect)
+                drawLine(lastColor.copy(alpha = 0.8f), Offset(0f, lastY), Offset(chartWidth, lastY), 1.5f, pathEffect = dashEffect)
+
+                val pillH = 52f
+                val pillTop = (lastY - pillH / 2f).coerceIn(2f, (priceHeight - pillH - 2f).coerceAtLeast(2f))
+                drawRoundRect(
+                    color = lastColor,
+                    topLeft = Offset(chartWidth + 4f, pillTop),
+                    size = Size(priceAxisWidth - 8f, pillH),
+                    cornerRadius = CornerRadius(12f, 12f),
+                )
+                val remainingMs = (lastCandle.closeTime - System.currentTimeMillis()).coerceAtLeast(0L)
+                val countdown = formatCountdown(remainingMs)
+                drawIntoCanvas { canvas ->
+                    canvas.nativeCanvas.drawText(
+                        formatPrice(lastCandle.close),
+                        chartWidth + 12f,
+                        pillTop + 21f,
+                        badgePaint,
+                    )
+                    canvas.nativeCanvas.drawText(
+                        countdown,
+                        chartWidth + 12f,
+                        pillTop + 43f,
+                        badgePaint,
+                    )
+                }
             }
         }
 
@@ -877,6 +903,18 @@ fun CandlestickCanvas(
             drawLine(palette.textSecondary.copy(alpha = 0.8f), Offset(snapX, 0f), Offset(snapX, plotHeight), 1.2f, pathEffect = dashEffect)
             drawLine(palette.textSecondary.copy(alpha = 0.8f), Offset(0f, snapY), Offset(chartWidth, snapY), 1.2f, pathEffect = dashEffect)
         }
+    }
+}
+
+private fun formatCountdown(remainingMs: Long): String {
+    val totalSec = remainingMs / 1000L
+    val hours = totalSec / 3600L
+    val minutes = (totalSec % 3600L) / 60L
+    val seconds = totalSec % 60L
+    return if (hours > 0L) {
+        String.format("%02d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format("%02d:%02d", minutes, seconds)
     }
 }
 

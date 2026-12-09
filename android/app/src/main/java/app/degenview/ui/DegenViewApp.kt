@@ -22,6 +22,8 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -72,6 +74,7 @@ fun DegenViewApp(
     chartViewModel: ChartViewModel = viewModel(),
 ) {
     var currentTab by remember { mutableStateOf(AppTab.CHART) }
+    var uiHidden by remember { mutableStateOf(false) }
     var moreSubTab by remember { mutableStateOf("ALERTS") }
     var settings by remember { mutableStateOf(AppSettings()) }
     var indicators by remember { mutableStateOf(IndicatorSettings()) }
@@ -124,6 +127,8 @@ fun DegenViewApp(
                     onChangeChartType = { type -> settings = settings.copy(chartType = type) },
                     onToggleLive1s = { settings = settings.copy(autoRefresh1s = !settings.autoRefresh1s) },
                     onQuickPaperOrder = { isLong -> openPaperOrder(isLong, 1000.0) },
+                    uiHidden = uiHidden,
+                    onToggleUiHidden = { uiHidden = !uiHidden },
                 )
 
                 AppTab.WATCHLIST -> Box(
@@ -252,59 +257,92 @@ fun DegenViewApp(
                 }
             }
 
-            // Material 3 Expressive Floating Pill Navigation Bar
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = DegenViewColors.Surface.copy(alpha = 0.94f),
-                shadowElevation = 10.dp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                    .fillMaxWidth(),
-            ) {
-                Row(
+            // Material 3 Expressive Floating Pill Navigation Bar (or Reappear FAB when hidden)
+            if (currentTab == AppTab.CHART && uiHidden) {
+                FloatingActionButton(
+                    onClick = { uiHidden = false },
+                    containerColor = DegenViewColors.Accent,
+                    contentColor = DegenViewColors.OnAccent,
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically,
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(16.dp),
                 ) {
-                    AppTab.entries.forEach { tab ->
-                        val selected = currentTab == tab
-                        val bgColor by animateColorAsState(
-                            targetValue = if (selected) DegenViewColors.Accent else Color.Transparent,
-                            label = "navPill",
-                        )
-                        val contentColor by animateColorAsState(
-                            targetValue = if (selected) Color.White else DegenViewColors.TextSecondary,
-                            label = "navContent",
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(bgColor)
-                                .clickable { currentTab = tab }
-                                .padding(
-                                    horizontal = if (selected) 14.dp else 10.dp,
-                                    vertical = 10.dp,
-                                ),
-                        ) {
-                            Icon(
-                                imageVector = tabIcon(tab),
-                                contentDescription = tab.label,
-                                tint = contentColor,
-                                modifier = Modifier.size(20.dp),
+                    Icon(
+                        imageVector = Icons.Rounded.Visibility,
+                        contentDescription = "Afficher l'interface",
+                    )
+                }
+            } else {
+                val navShape = if (currentTab == AppTab.CHART) {
+                    RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 26.dp, bottomEnd = 26.dp)
+                } else {
+                    RoundedCornerShape(26.dp)
+                }
+                Surface(
+                    shape = navShape,
+                    color = DegenViewColors.Surface.copy(alpha = 0.94f),
+                    shadowElevation = 10.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppTab.entries.forEachIndexed { idx, tab ->
+                            val selected = currentTab == tab
+                            val isFirst = idx == 0
+                            val isLast = idx == AppTab.entries.lastIndex
+                            val bgColor by animateColorAsState(
+                                targetValue = if (selected) DegenViewColors.Accent else DegenViewColors.SurfaceVariant,
+                                label = "navPill",
                             )
-                            if (selected) {
-                                Text(
-                                    text = tab.label,
-                                    color = contentColor,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                            val contentColor by animateColorAsState(
+                                targetValue = if (selected) DegenViewColors.OnAccent else DegenViewColors.TextSecondary,
+                                label = "navContent",
+                            )
+                            val segShape = RoundedCornerShape(
+                                topStart = if (isFirst || selected) 20.dp else 4.dp,
+                                bottomStart = if (isFirst || selected) 20.dp else 4.dp,
+                                topEnd = if (isLast || selected) 20.dp else 4.dp,
+                                bottomEnd = if (isLast || selected) 20.dp else 4.dp,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .weight(if (selected) 1.55f else 1f)
+                                    .clip(segShape)
+                                    .background(bgColor)
+                                    .clickable {
+                                        currentTab = tab
+                                        uiHidden = false
+                                    }
+                                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = tabIcon(tab),
+                                    contentDescription = tab.label,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(19.dp),
                                 )
+                                if (selected) {
+                                    Text(
+                                        text = " ${tab.label}",
+                                        color = contentColor,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }

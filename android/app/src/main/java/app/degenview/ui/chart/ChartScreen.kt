@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.StackedLineChart
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,6 +77,8 @@ import app.degenview.data.ChartType
 import app.degenview.data.DrawingTool
 import app.degenview.data.IndicatorSettings
 import app.degenview.data.PriceAlert
+import app.degenview.ui.components.ButtonGroupItem
+import app.degenview.ui.components.M3ConnectedButtonGroupRow
 import app.degenview.ui.theme.DegenViewColors
 import kotlinx.coroutines.delay
 
@@ -104,6 +107,8 @@ fun ChartScreen(
     onChangeChartType: (ChartType) -> Unit,
     onToggleLive1s: () -> Unit,
     onQuickPaperOrder: (isLong: Boolean) -> Unit,
+    uiHidden: Boolean = false,
+    onToggleUiHidden: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     var inspectedCandle by remember(state.symbol, state.timeframe) { mutableStateOf<Candle?>(null) }
@@ -344,8 +349,8 @@ fun ChartScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
-        // 2. Floating Top Header (Price + % + OHLC + AUTO + LOG + Reset, NO Replay)
-        Column(
+        // 2. Floating Top Header (hidden when Zen/Fullscreen mode is active)
+        if (!uiHidden) Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
@@ -353,15 +358,15 @@ fun ChartScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = DegenViewColors.Surface.copy(alpha = 0.88f),
+                shape = RoundedCornerShape(22.dp),
+                color = DegenViewColors.Surface.copy(alpha = 0.90f),
                 shadowElevation = 6.dp,
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -395,7 +400,7 @@ fun ChartScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(DegenViewColors.SurfaceVariant)
                                     .clickable { onToggleLive1s() }
                                     .padding(horizontal = 6.dp, vertical = 2.dp),
@@ -415,30 +420,34 @@ fun ChartScreen(
                             }
                         }
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            FloatingChip("AUTO", autoScale) { autoScale = !autoScale }
-                            FloatingChip("LOG", logScale) { logScale = !logScale }
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(DegenViewColors.SurfaceVariant)
-                                    .clickable {
+                        // M3 Expressive Connected Button Group: AUTO | LOG | Reset | Hide UI
+                        M3ConnectedButtonGroupRow(
+                            items = listOf(
+                                ButtonGroupItem(
+                                    label = "AUTO",
+                                    selected = autoScale,
+                                    onClick = { autoScale = !autoScale },
+                                ),
+                                ButtonGroupItem(
+                                    label = "LOG",
+                                    selected = logScale,
+                                    onClick = { logScale = !logScale },
+                                ),
+                                ButtonGroupItem(
+                                    icon = Icons.Rounded.Refresh,
+                                    selected = false,
+                                    onClick = {
                                         autoScale = true
                                         resetSignal++
-                                    }
-                                    .padding(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "Réinitialiser",
-                                    tint = DegenViewColors.TextPrimary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
+                                    },
+                                ),
+                                ButtonGroupItem(
+                                    icon = Icons.Rounded.VisibilityOff,
+                                    selected = false,
+                                    onClick = onToggleUiHidden,
+                                ),
+                            )
+                        )
                     }
 
                     Row(
@@ -545,18 +554,18 @@ fun ChartScreen(
             }
         }
 
-        // 3. Floating Bottom Tools Bar (sits right ABOVE the Material 3 Expressive Nav Bar)
-        Column(
+        // 3. Floating Bottom Tools Bar (connected vertically above the Material 3 Expressive Nav Bar)
+        if (!uiHidden) Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(start = 12.dp, end = 12.dp, bottom = 84.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(start = 14.dp, end = 14.dp, bottom = 74.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // Floating Bar Replay Controller (when Replay is active)
             if (replayMode) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = DegenViewColors.Surface.copy(alpha = 0.94f),
                     shadowElevation = 6.dp,
                     modifier = Modifier.fillMaxWidth(),
@@ -580,25 +589,29 @@ fun ChartScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            IconPillButton(Icons.Rounded.SkipPrevious, false) {
-                                replayCount = (replayCount - 10).coerceAtLeast(20)
-                            }
-                            IconPillButton(if (replayPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, replayPlaying) {
-                                replayPlaying = !replayPlaying
-                            }
-                            IconPillButton(Icons.Rounded.SkipNext, false) {
-                                replayCount = (replayCount + 1).coerceAtMost(state.candles.size)
-                            }
-                        }
+                        M3ConnectedButtonGroupRow(
+                            items = listOf(
+                                ButtonGroupItem(icon = Icons.Rounded.SkipPrevious, onClick = {
+                                    replayCount = (replayCount - 10).coerceAtLeast(20)
+                                }),
+                                ButtonGroupItem(
+                                    icon = if (replayPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    selected = replayPlaying,
+                                    onClick = { replayPlaying = !replayPlaying },
+                                ),
+                                ButtonGroupItem(icon = Icons.Rounded.SkipNext, onClick = {
+                                    replayCount = (replayCount + 1).coerceAtMost(state.candles.size)
+                                }),
+                            )
+                        )
                     }
                 }
             }
 
-            // Main Floating Chart Tools Bar
+            // Main Floating Chart Tools Bar (top-connected piece of the vertical dock)
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = DegenViewColors.Surface.copy(alpha = 0.92f),
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 6.dp, bottomEnd = 6.dp),
+                color = DegenViewColors.Surface.copy(alpha = 0.94f),
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -609,73 +622,50 @@ fun ChartScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Bottom-Left: Pair + Timeframe
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = state.symbol,
-                            color = DegenViewColors.TextPrimary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(DegenViewColors.SurfaceVariant)
-                                .clickable {
+                    // Bottom-Left Connected Group: Pair | Timeframe
+                    M3ConnectedButtonGroupRow(
+                        items = listOf(
+                            ButtonGroupItem(
+                                label = state.symbol,
+                                selected = false,
+                                onClick = {
                                     customSymbolInput = state.symbol
                                     showSymbolDialog = true
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                },
+                            ),
+                            ButtonGroupItem(
+                                label = state.timeframe.label,
+                                icon = Icons.Rounded.KeyboardArrowDown,
+                                selected = activeSheet == ActiveSheet.TIMEFRAME,
+                                onClick = { activeSheet = ActiveSheet.TIMEFRAME },
+                            ),
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(DegenViewColors.SurfaceVariant)
-                                .clickable { activeSheet = ActiveSheet.TIMEFRAME }
-                                .padding(start = 9.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
-                        ) {
-                            Text(
-                                text = state.timeframe.label,
-                                color = DegenViewColors.TextPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = "Timeframe",
-                                tint = DegenViewColors.TextSecondary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
+                    )
 
-                    // Bottom-Right: Drawing Tools + Indicators + Replay
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconPillButton(
-                            icon = if (activeTool == DrawingTool.NONE) Icons.Rounded.Edit else toolIcon(activeTool),
-                            active = activeTool != DrawingTool.NONE,
-                            onClick = { activeSheet = ActiveSheet.TOOLS },
+                    // Bottom-Right Connected Group: Drawing Tools | Indicators | Replay
+                    M3ConnectedButtonGroupRow(
+                        items = listOf(
+                            ButtonGroupItem(
+                                icon = if (activeTool == DrawingTool.NONE) Icons.Rounded.Edit else toolIcon(activeTool),
+                                selected = activeTool != DrawingTool.NONE,
+                                onClick = { activeSheet = ActiveSheet.TOOLS },
+                            ),
+                            ButtonGroupItem(
+                                icon = Icons.Rounded.ShowChart,
+                                selected = indicators.showEma20 || indicators.showEma50 || indicators.showBollinger || indicators.showRsi14,
+                                onClick = { activeSheet = ActiveSheet.INDICATORS },
+                            ),
+                            ButtonGroupItem(
+                                icon = Icons.Rounded.History,
+                                selected = replayMode,
+                                onClick = {
+                                    replayMode = !replayMode
+                                    replayPlaying = false
+                                    if (replayMode) replayCount = (state.candles.size / 2).coerceAtLeast(25)
+                                },
+                            ),
                         )
-                        IconPillButton(
-                            icon = Icons.Rounded.ShowChart,
-                            active = indicators.showEma20 || indicators.showEma50 || indicators.showBollinger || indicators.showRsi14,
-                            onClick = { activeSheet = ActiveSheet.INDICATORS },
-                        )
-                        IconPillButton(
-                            icon = Icons.Rounded.History,
-                            active = replayMode,
-                            onClick = {
-                                replayMode = !replayMode
-                                replayPlaying = false
-                                if (replayMode) replayCount = (state.candles.size / 2).coerceAtLeast(25)
-                            },
-                        )
-                    }
+                    )
                 }
             }
         }
